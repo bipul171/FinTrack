@@ -49,6 +49,14 @@ interface UserDao {
     """)
     suspend fun emailExists(email: String): Boolean
 
+    // Get user by user ID
+    @Query("""
+        SELECT * FROM users
+        WHERE userId = :userId
+        LIMIT 1
+    """)
+    suspend fun getUserById(userId: Long): UserEntity?
+
     // Verify username and email belong to the same account
     @Query("""
         SELECT * FROM users
