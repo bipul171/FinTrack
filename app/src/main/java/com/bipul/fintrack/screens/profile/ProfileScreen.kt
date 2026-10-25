@@ -14,27 +14,45 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
+import com.bipul.fintrack.data.local.entity.UserEntity
 import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.navigation.AppRoutes
+import com.bipul.fintrack.screens.auth.UserViewModel
 
 @Composable
 fun ProfileScreen(
     navController: NavHostController,
-    sessionManager: SessionManager
+    sessionManager: SessionManager,
+    viewModel: UserViewModel = hiltViewModel()
 ) {
+
+    var currentUser by remember {
+        mutableStateOf<UserEntity?>(null)
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.getCurrentUser { user ->
+            currentUser = user
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -50,8 +68,7 @@ fun ProfileScreen(
         Icon(
             imageVector = Icons.Default.Person,
             contentDescription = "Profile",
-            modifier = Modifier
-                .height(80.dp)
+            modifier = Modifier.height(80.dp)
         )
 
         Spacer(
@@ -59,13 +76,22 @@ fun ProfileScreen(
         )
 
         Text(
-            text = "Md. Bipul Mia",
+            text = currentUser?.fullName ?: "User",
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold
         )
 
         Text(
-            text = "bipul@example.com",
+            text = currentUser?.email ?: "",
+            fontSize = 14.sp
+        )
+
+        Spacer(
+            modifier = Modifier.height(8.dp)
+        )
+
+        Text(
+            text = "@${currentUser?.username ?: ""}",
             fontSize = 14.sp
         )
 
@@ -109,6 +135,7 @@ fun ProfileScreen(
             icon = Icons.Default.Logout,
             title = "Logout",
             onClick = {
+
                 sessionManager.clearSession()
 
                 navController.navigate(AppRoutes.SignIn.route) {

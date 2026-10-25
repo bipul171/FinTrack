@@ -21,6 +21,16 @@ class SessionManager(
         return preferences.getBoolean("remember_me", false)
     }
 
+    fun setUserId(userId: Long) {
+        preferences.edit()
+            .putLong("user_id", userId)
+            .apply()
+    }
+
+    fun getUserId(): Long {
+        return preferences.getLong("user_id", -1L)
+    }
+
     fun clearSession() {
         preferences.edit()
             .clear()

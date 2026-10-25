@@ -24,7 +24,6 @@ class UserViewModel @Inject constructor(
         onResult: (Boolean, String) -> Unit
     ) {
         viewModelScope.launch {
-
             if (repository.usernameExists(username)) {
                 onResult(false, "Username already exists")
                 return@launch
@@ -72,8 +71,30 @@ class UserViewModel @Inject constructor(
             }
 
             if (user != null) {
+                // Save logged-in user's ID
+                sessionManager.setUserId(user.userId)
+
+                // Save Remember Me preference
                 sessionManager.setRememberMe(rememberMe)
             }
+
+            onResult(user)
+        }
+    }
+
+    // Get currently logged-in user
+    fun getCurrentUser(
+        onResult: (UserEntity?) -> Unit
+    ) {
+        viewModelScope.launch {
+            val userId = sessionManager.getUserId()
+
+            if (userId == -1L) {
+                onResult(null)
+                return@launch
+            }
+
+            val user = repository.getUserById(userId)
 
             onResult(user)
         }
@@ -86,7 +107,6 @@ class UserViewModel @Inject constructor(
         onResult: (UserEntity?) -> Unit
     ) {
         viewModelScope.launch {
-
             val user = repository.findUserByUsernameAndEmail(
                 username = username,
                 email = email
@@ -103,7 +123,6 @@ class UserViewModel @Inject constructor(
         onResult: (Boolean) -> Unit
     ) {
         viewModelScope.launch {
-
             val passwordHash = PasswordHasher.hash(newPassword)
 
             repository.updatePassword(

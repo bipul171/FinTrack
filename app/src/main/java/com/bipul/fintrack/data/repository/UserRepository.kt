@@ -29,6 +29,9 @@ class UserRepository @Inject constructor(
     suspend fun emailExists(email: String): Boolean =
         userDao.emailExists(email)
 
+    suspend fun getUserById(userId: Long): UserEntity? =
+        userDao.getUserById(userId)
+
     suspend fun findUserByUsernameAndEmail(
         username: String,
         email: String
