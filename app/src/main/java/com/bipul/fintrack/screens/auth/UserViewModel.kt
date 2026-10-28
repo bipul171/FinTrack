@@ -116,6 +116,63 @@ class UserViewModel @Inject constructor(
         }
     }
 
+    //Update profile
+    fun updateProfile(
+        fullName: String,
+        username: String,
+        callback: (Boolean, String) -> Unit
+    ) {
+        val cleanName = fullName.trim()
+        val cleanUsername = username.trim()
+
+        if (cleanName.isBlank()) {
+            callback(false, "Please enter your full name")
+            return
+        }
+
+        if (cleanUsername.isBlank()) {
+            callback(false, "Please enter a username")
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val userId = sessionManager.getUserId()
+
+                if (userId == null) {
+                    callback(false, "User session not found")
+                    return@launch
+                }
+
+                val user = repository.getUserById(userId)
+
+                if (user == null) {
+                    callback(false, "User not found")
+                    return@launch
+                }
+
+                val updatedUser = user.copy(
+                    fullName = cleanName,
+                    username = cleanUsername
+                )
+
+                val rowsUpdated = repository.updateUser(updatedUser)
+
+                if (rowsUpdated > 0) {
+                    callback(true, "Profile updated successfully")
+                } else {
+                    callback(false, "Profile could not be updated")
+                }
+
+            } catch (e: Exception) {
+                callback(
+                    false,
+                    e.localizedMessage ?: "Something went wrong"
+                )
+            }
+        }
+    }
+
     // Change password
     fun changePassword(
         userId: Long,

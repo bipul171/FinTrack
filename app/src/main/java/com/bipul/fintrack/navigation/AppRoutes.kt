@@ -15,6 +15,8 @@ sealed class AppRoutes(val route: String) {
 
     object Profile : AppRoutes("profile")
 
+    object EditProfile : AppRoutes("edit_profile")
+
     object Transaction : AppRoutes(route = "Transaction")
 
     object Budget : AppRoutes(route = "Budget")
