@@ -20,6 +20,7 @@ import com.bipul.fintrack.screens.transaction.TransactionScreen
 import com.bipul.fintrack.screens.welcome.WelcomeScreenOne
 import com.bipul.fintrack.screens.welcome.WelcomeScreenTwo
 import com.bipul.fintrack.screens.welcome.WelcomeScreenThree
+import com.bipul.fintrack.screens.profile.ChangePasswordScreen
 
 @Composable
 fun WelcomeNavGraph(
@@ -87,6 +88,12 @@ fun WelcomeNavGraph(
 
         composable(AppRoutes.Budget.route) {
             BudgetScreen(
+                navController = navController
+            )
+        }
+
+        composable(AppRoutes.ChangePassword.route) {
+            ChangePasswordScreen(
                 navController = navController
             )
         }

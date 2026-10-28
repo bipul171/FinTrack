@@ -238,7 +238,7 @@ fun ProfileScreen(
             subtitle = "Keep your account secure",
             iconColor = colors.tertiary,
             onClick = {
-                // Connect Change Password screen here
+                navController.navigate(AppRoutes.ChangePassword.route)
             }
         )
 

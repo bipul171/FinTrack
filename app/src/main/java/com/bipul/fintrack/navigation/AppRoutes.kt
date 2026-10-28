@@ -26,4 +26,6 @@ sealed class AppRoutes(val route: String) {
     object AddBudget : AppRoutes(route = "add_budget")
 
     data object ForgotPassword : AppRoutes(route = "forgot_password")
+
+    object ChangePassword : AppRoutes("change_password")
 }
