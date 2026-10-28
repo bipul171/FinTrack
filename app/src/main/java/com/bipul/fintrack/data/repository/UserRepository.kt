@@ -44,4 +44,9 @@ class UserRepository @Inject constructor(
     ) {
         userDao.updatePassword(userId, passwordHash)
     }
+
+    suspend fun updateUser(user: UserEntity): Int {
+        return userDao.updateUser(user)
+    }
+
 }

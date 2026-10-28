@@ -11,6 +11,7 @@ import com.bipul.fintrack.screens.auth.SignUpScreen
 import com.bipul.fintrack.screens.budget.AddBudgetScreen
 import com.bipul.fintrack.screens.budget.BudgetScreen
 import com.bipul.fintrack.screens.home.HomeScreen
+import com.bipul.fintrack.screens.profile.EditProfileScreen
 import com.bipul.fintrack.screens.profile.ProfileScreen
 import com.bipul.fintrack.screens.splash.SplashScreen
 import com.bipul.fintrack.screens.transaction.AddTransactionScreen
@@ -18,6 +19,7 @@ import com.bipul.fintrack.screens.transaction.TransactionScreen
 import com.bipul.fintrack.screens.welcome.WelcomeScreenOne
 import com.bipul.fintrack.screens.welcome.WelcomeScreenTwo
 import com.bipul.fintrack.screens.welcome.WelcomeScreenThree
+import com.bipul.fintrack.screens.profile.EditProfileScreen
 
 @Composable
 fun WelcomeNavGraph(
@@ -118,9 +120,13 @@ fun WelcomeNavGraph(
             )
         }
 
+        composable(AppRoutes.EditProfile.route) {
+            EditProfileScreen(
+                navController = navController
+            )
+        }
+
     }
-
-
 
 
 }

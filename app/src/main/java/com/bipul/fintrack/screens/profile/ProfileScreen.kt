@@ -65,9 +65,30 @@ fun ProfileScreen(
         mutableStateOf<UserEntity?>(null)
     }
 
+
     LaunchedEffect(Unit) {
         viewModel.getCurrentUser { user ->
             currentUser = user
+        }
+    }
+
+    val profileUpdatedFlow = remember(navController) {
+        navController.currentBackStackEntry
+            ?.savedStateHandle
+            ?.getStateFlow("profile_updated", false)
+    }
+
+    LaunchedEffect(profileUpdatedFlow) {
+        profileUpdatedFlow?.collect { updated ->
+            if (updated) {
+                viewModel.getCurrentUser { user ->
+                    currentUser = user
+                }
+
+                navController.currentBackStackEntry
+                    ?.savedStateHandle
+                    ?.set("profile_updated", false)
+            }
         }
     }
 
@@ -205,7 +226,9 @@ fun ProfileScreen(
             subtitle = "Update your personal information",
             iconColor = colors.primary,
             onClick = {
-                // Connect Edit Profile screen here
+                navController.navigate(
+                    AppRoutes.EditProfile.route
+                )
             }
         )
 
