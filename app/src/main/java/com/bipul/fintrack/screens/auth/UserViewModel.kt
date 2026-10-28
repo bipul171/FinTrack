@@ -175,19 +175,41 @@ class UserViewModel @Inject constructor(
 
     // Change password
     fun changePassword(
-        userId: Long,
+        currentPasswordHash: String,
         newPassword: String,
-        onResult: (Boolean) -> Unit
+        onResult: (Boolean, String) -> Unit
     ) {
         viewModelScope.launch {
-            val passwordHash = PasswordHasher.hash(newPassword)
+            try {
+                val userId = sessionManager.getUserId()
 
-            repository.updatePassword(
-                userId = userId,
-                passwordHash = passwordHash
-            )
+                if (userId == -1L) {
+                    onResult(false, "User session not found")
+                    return@launch
+                }
 
-            onResult(true)
+                val user = repository.getUserById(userId)
+
+                if (user == null) {
+                    onResult(false, "User not found")
+                    return@launch
+                }
+
+                if (user.passwordHash != currentPasswordHash) {
+                    onResult(false, "Current password is incorrect")
+                    return@launch
+                }
+
+                repository.updatePassword(
+                    userId = userId,
+                    passwordHash = PasswordHasher.hash(newPassword)
+                )
+
+                onResult(true, "Password changed successfully")
+
+            } catch (e: Exception) {
+                onResult(false, "Failed to change password")
+            }
         }
     }
 }
