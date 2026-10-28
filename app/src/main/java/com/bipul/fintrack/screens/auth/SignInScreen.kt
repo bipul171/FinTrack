@@ -38,7 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import android.util.Log
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -411,20 +411,20 @@ fun SignInScreen(
 
                             if (user != null) {
 
-                                navController.navigate(
-                                    AppRoutes.Home.route
-                                ) {
-                                    popUpTo(
-                                        AppRoutes.SignIn.route
-                                    ) {
+                                Log.d(
+                                    "FinTrackNav",
+                                    "Before Home navigation: ${navController.currentDestination?.route}"
+                                )
+
+                                navController.navigate(AppRoutes.Home.route) {
+                                    popUpTo(0) {
                                         inclusive = true
                                     }
+                                    launchSingleTop = true
                                 }
 
                             } else {
-
-                                errorMessage =
-                                    "Invalid username/email or password."
+                                errorMessage = "Invalid username/email or password."
                             }
                         }
                     },

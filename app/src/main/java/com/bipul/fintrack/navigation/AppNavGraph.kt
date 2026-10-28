@@ -1,3 +1,4 @@
+
 package com.bipul.fintrack.navigation
 
 import androidx.compose.runtime.Composable
@@ -19,7 +20,6 @@ import com.bipul.fintrack.screens.transaction.TransactionScreen
 import com.bipul.fintrack.screens.welcome.WelcomeScreenOne
 import com.bipul.fintrack.screens.welcome.WelcomeScreenTwo
 import com.bipul.fintrack.screens.welcome.WelcomeScreenThree
-import com.bipul.fintrack.screens.profile.EditProfileScreen
 
 @Composable
 fun WelcomeNavGraph(
@@ -28,12 +28,11 @@ fun WelcomeNavGraph(
 ) {
     NavHost(
         navController = navController,
-        startDestination = AppRoutes.SplashScreen.route,
+        startDestination = AppRoutes.SplashScreen.route
     ) {
 
         composable(AppRoutes.SplashScreen.route) {
             SplashScreen {
-
                 val destination = if (
                     sessionManager.isRememberMeEnabled()
                 ) {
@@ -46,10 +45,10 @@ fun WelcomeNavGraph(
                     popUpTo(AppRoutes.SplashScreen.route) {
                         inclusive = true
                     }
+                    launchSingleTop = true
                 }
             }
         }
-
 
         composable(AppRoutes.WelcomeOne.route) {
             WelcomeScreenOne(navController)
@@ -74,6 +73,7 @@ fun WelcomeNavGraph(
         composable(AppRoutes.Home.route) {
             HomeScreen(navController)
         }
+
         composable(AppRoutes.Profile.route) {
             ProfileScreen(
                 navController = navController,
@@ -85,15 +85,13 @@ fun WelcomeNavGraph(
             TransactionScreen(navController)
         }
 
-        composable(AppRoutes.Budget.route){
+        composable(AppRoutes.Budget.route) {
             BudgetScreen(
                 navController = navController
             )
         }
 
-        composable(
-            route = AppRoutes.AddBudget.route
-        ) {
+        composable(AppRoutes.AddBudget.route) {
             AddBudgetScreen(
                 navController = navController
             )
@@ -109,6 +107,7 @@ fun WelcomeNavGraph(
                         popUpTo(AppRoutes.ForgotPassword.route) {
                             inclusive = true
                         }
+                        launchSingleTop = true
                     }
                 }
             )
@@ -125,8 +124,5 @@ fun WelcomeNavGraph(
                 navController = navController
             )
         }
-
     }
-
-
 }
