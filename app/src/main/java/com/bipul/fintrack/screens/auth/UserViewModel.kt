@@ -212,4 +212,32 @@ class UserViewModel @Inject constructor(
             }
         }
     }
+
+    // Reset password
+
+    fun resetPassword(
+        userId: Long,
+        newPassword: String,
+        onResult: (Boolean) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val user = repository.getUserById(userId)
+
+                if (user == null) {
+                    onResult(false)
+                    return@launch
+                }
+
+                repository.updatePassword(
+                    userId = userId,
+                    passwordHash = PasswordHasher.hash(newPassword)
+                )
+
+                onResult(true)
+            } catch (e: Exception) {
+                onResult(false)
+            }
+        }
+    }
 }
