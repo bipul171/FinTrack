@@ -21,6 +21,7 @@ import com.bipul.fintrack.screens.welcome.WelcomeScreenOne
 import com.bipul.fintrack.screens.welcome.WelcomeScreenTwo
 import com.bipul.fintrack.screens.welcome.WelcomeScreenThree
 import com.bipul.fintrack.screens.profile.ChangePasswordScreen
+import com.bipul.fintrack.screens.settings.SettingsScreen
 
 @Composable
 fun WelcomeNavGraph(
@@ -128,6 +129,12 @@ fun WelcomeNavGraph(
 
         composable(AppRoutes.EditProfile.route) {
             EditProfileScreen(
+                navController = navController
+            )
+        }
+
+        composable(AppRoutes.Settings.route) {
+            SettingsScreen(
                 navController = navController
             )
         }

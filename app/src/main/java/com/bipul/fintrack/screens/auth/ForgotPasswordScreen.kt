@@ -672,11 +672,15 @@ fun ForgotPasswordScreen(
 
                                     if (userId != null) {
 
-                                        viewModel.changePassword(
+                                        viewModel.resetPassword(
                                             userId = userId,
                                             newPassword = newPassword
-                                        ) {
-                                            onPasswordChanged()
+                                        ) { success ->
+                                            if (success) {
+                                                onPasswordChanged()
+                                            } else {
+                                                errorMessage = "Password reset failed. Please try again."
+                                            }
                                         }
                                     }
                                 }

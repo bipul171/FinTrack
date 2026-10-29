@@ -19,12 +19,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -65,6 +66,17 @@ fun ProfileScreen(
         mutableStateOf<UserEntity?>(null)
     }
 
+    var showLogoutDialog by remember {
+        mutableStateOf(false)
+    }
+
+    var showHelpDialog by remember {
+        mutableStateOf(false)
+    }
+
+    var showAboutDialog by remember {
+        mutableStateOf(false)
+    }
 
     LaunchedEffect(Unit) {
         viewModel.getCurrentUser { user ->
@@ -92,12 +104,7 @@ fun ProfileScreen(
         }
     }
 
-    var showLogoutDialog by remember {
-        mutableStateOf(false)
-    }
-
     val colors = MaterialTheme.colorScheme
-
     val logoutColor = Color(0xFFDC5454)
 
     Column(
@@ -226,9 +233,7 @@ fun ProfileScreen(
             subtitle = "Update your personal information",
             iconColor = colors.primary,
             onClick = {
-                navController.navigate(
-                    AppRoutes.EditProfile.route
-                )
+                navController.navigate(AppRoutes.EditProfile.route)
             }
         )
 
@@ -243,12 +248,12 @@ fun ProfileScreen(
         )
 
         ProfileOption(
-            icon = Icons.Default.Fingerprint,
-            title = "Biometric Authentication",
-            subtitle = "Manage fingerprint or biometric login",
+            icon = Icons.Default.HelpOutline,
+            title = "Help & Support",
+            subtitle = "FAQs and app information",
             iconColor = colors.primary,
             onClick = {
-                // Connect biometric settings here
+                showHelpDialog = true
             }
         )
 
@@ -267,10 +272,10 @@ fun ProfileScreen(
         ProfileOption(
             icon = Icons.Default.Settings,
             title = "Settings",
-            subtitle = "App preferences and configuration",
-            iconColor = colors.secondary,
+            subtitle = "Preferences and security",
+            iconColor = colors.primary,
             onClick = {
-                // Connect Settings screen here
+                navController.navigate(AppRoutes.Settings.route)
             }
         )
 
@@ -287,6 +292,122 @@ fun ProfileScreen(
             }
         )
 
+        // Help & Support dialog
+        if (showHelpDialog) {
+            AlertDialog(
+                onDismissRequest = {
+                    showHelpDialog = false
+                },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.HelpOutline,
+                        contentDescription = null,
+                        tint = colors.primary
+                    )
+                },
+                title = {
+                    Text(
+                        text = "Help & Support",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Frequently Asked Questions",
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.primary
+                        )
+
+                        Text(
+                            text = "How can I update my profile?\n" +
+                                    "Open Edit Profile from your Profile screen."
+                        )
+
+                        Text(
+                            text = "How can I change my password?\n" +
+                                    "Open Change Password and enter your current " +
+                                    "password and new password."
+                        )
+
+                        Text(
+                            text = "Where can I manage preferences?\n" +
+                                    "Open Settings to access available preferences."
+                        )
+
+                        Text(
+                            text = "Need more information? Open About FinTrack " +
+                                    "below to learn about the app."
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showHelpDialog = false
+                            showAboutDialog = true
+                        }
+                    ) {
+                        Text("About FinTrack")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            showHelpDialog = false
+                        }
+                    ) {
+                        Text("Close")
+                    }
+                },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = colors.surface
+            )
+        }
+
+        // About FinTrack dialog
+        if (showAboutDialog) {
+            AlertDialog(
+                onDismissRequest = {
+                    showAboutDialog = false
+                },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = colors.primary
+                    )
+                },
+                title = {
+                    Text(
+                        text = "About FinTrack",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Text(
+                        text = "FinTrack is a personal finance management " +
+                                "app designed to help you manage your income, " +
+                                "expenses and budget in one place."
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showAboutDialog = false
+                        }
+                    ) {
+                        Text("Close")
+                    }
+                },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = colors.surface
+            )
+        }
+
+        // Logout confirmation dialog
         if (showLogoutDialog) {
             AlertDialog(
                 onDismissRequest = {
@@ -296,7 +417,7 @@ fun ProfileScreen(
                     Icon(
                         imageVector = Icons.Default.Logout,
                         contentDescription = null,
-                        tint = Color(0xFFDC5454)
+                        tint = logoutColor
                     )
                 },
                 title = {
@@ -328,7 +449,7 @@ fun ProfileScreen(
                     ) {
                         Text(
                             text = "Logout",
-                            color = Color(0xFFDC5454),
+                            color = logoutColor,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -343,7 +464,7 @@ fun ProfileScreen(
                     }
                 },
                 shape = RoundedCornerShape(24.dp),
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = colors.surface
             )
         }
 
@@ -396,9 +517,7 @@ fun ProfileOption(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(15.dp))
-                    .background(
-                        iconColor.copy(alpha = 0.12f)
-                    ),
+                    .background(iconColor.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
