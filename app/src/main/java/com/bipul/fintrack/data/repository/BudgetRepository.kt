@@ -49,4 +49,8 @@ class BudgetRepository @Inject constructor(
     ) {
         budgetDao.deleteBudget(budget)
     }
+
+    suspend fun updateBudget(budget: BudgetEntity) {
+        budgetDao.updateBudget(budget)
+    }
 }
