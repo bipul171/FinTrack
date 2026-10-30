@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import com.bipul.fintrack.data.local.entity.BudgetEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -13,6 +14,11 @@ interface BudgetDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBudget(
+        budget: BudgetEntity
+    )
+
+    @Update
+    suspend fun updateBudget(
         budget: BudgetEntity
     )
 
@@ -26,14 +32,12 @@ interface BudgetDao {
     )
     fun getAllBudgets(): Flow<List<BudgetEntity>>
 
-
     @Query(
         "SELECT * FROM budgets WHERE month = :month"
     )
     fun getBudgetsByMonth(
         month: String
     ): Flow<List<BudgetEntity>>
-
 
     @Query(
         "SELECT * FROM budgets WHERE categoryId = :categoryId"
@@ -42,8 +46,6 @@ interface BudgetDao {
         categoryId: Long
     ): Flow<List<BudgetEntity>>
 
-
-    // NEW
     @Query("""
         SELECT EXISTS(
             SELECT 1
