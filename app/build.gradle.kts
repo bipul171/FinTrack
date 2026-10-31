@@ -70,4 +70,11 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // DataStore Preferences
+    implementation("androidx.datastore:datastore-preferences:1.1.7")
+
+    // Biometric Authentication
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.9")
 }

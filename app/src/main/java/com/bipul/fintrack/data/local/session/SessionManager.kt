@@ -1,10 +1,9 @@
+
 package com.bipul.fintrack.data.local.session
 
 import android.content.Context
 
-class SessionManager(
-    context: Context
-) {
+class SessionManager(context: Context) {
 
     private val preferences = context.getSharedPreferences(
         "fintrack_session",
@@ -12,9 +11,7 @@ class SessionManager(
     )
 
     fun setRememberMe(enabled: Boolean) {
-        preferences.edit()
-            .putBoolean("remember_me", enabled)
-            .apply()
+        preferences.edit().putBoolean("remember_me", enabled).apply()
     }
 
     fun isRememberMeEnabled(): Boolean {
@@ -22,9 +19,7 @@ class SessionManager(
     }
 
     fun setUserId(userId: Long) {
-        preferences.edit()
-            .putLong("user_id", userId)
-            .apply()
+        preferences.edit().putLong("user_id", userId).apply()
     }
 
     fun getUserId(): Long {
@@ -32,8 +27,6 @@ class SessionManager(
     }
 
     fun clearSession() {
-        preferences.edit()
-            .clear()
-            .apply()
+        preferences.edit().clear().apply()
     }
 }
