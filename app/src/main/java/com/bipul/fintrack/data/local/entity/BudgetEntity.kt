@@ -13,5 +13,8 @@ data class BudgetEntity(
 
     val amount: Double,
 
-    val month: String
+    val month: String,
+
+    // Each budget belongs to a specific user
+    val userId: Long? = null
 )

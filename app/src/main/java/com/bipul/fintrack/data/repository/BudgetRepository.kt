@@ -9,48 +9,60 @@ class BudgetRepository @Inject constructor(
     private val budgetDao: BudgetDao
 ) {
 
-    fun getAllBudgets(): Flow<List<BudgetEntity>> {
-        return budgetDao.getAllBudgets()
+    fun getAllBudgets(userId: Long): Flow<List<BudgetEntity>> {
+        return budgetDao.getAllBudgets(userId)
     }
 
     fun getBudgetsByMonth(
-        month: String
+        month: String,
+        userId: Long
     ): Flow<List<BudgetEntity>> {
-        return budgetDao.getBudgetsByMonth(month)
+        return budgetDao.getBudgetsByMonth(month, userId)
     }
 
     fun getBudgetsByCategory(
-        categoryId: Long
+        categoryId: Long,
+        userId: Long
     ): Flow<List<BudgetEntity>> {
-        return budgetDao.getBudgetsByCategory(categoryId)
+        return budgetDao.getBudgetsByCategory(categoryId, userId)
     }
-
 
     suspend fun existsBudget(
         categoryId: Long,
-        month: String
+        month: String,
+        userId: Long
     ): Boolean {
         return budgetDao.existsBudget(
-            categoryId,
-            month
+            categoryId = categoryId,
+            month = month,
+            userId = userId
         )
     }
 
-
-    suspend fun insertBudget(
-        budget: BudgetEntity
-    ) {
+    suspend fun insertBudget(budget: BudgetEntity) {
         budgetDao.insertBudget(budget)
     }
 
-
     suspend fun deleteBudget(
-        budget: BudgetEntity
+        budgetId: Long,
+        userId: Long
     ) {
-        budgetDao.deleteBudget(budget)
+        budgetDao.deleteBudget(
+            budgetId = budgetId,
+            userId = userId
+        )
     }
 
-    suspend fun updateBudget(budget: BudgetEntity) {
-        budgetDao.updateBudget(budget)
+    suspend fun updateBudget(
+        budget: BudgetEntity,
+        userId: Long
+    ) {
+        budgetDao.updateBudget(
+            budgetId = budget.budgetId,
+            userId = userId,
+            categoryId = budget.categoryId,
+            amount = budget.amount,
+            month = budget.month
+        )
     }
 }

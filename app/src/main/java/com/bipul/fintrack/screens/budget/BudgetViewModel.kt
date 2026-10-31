@@ -1,9 +1,9 @@
-
 package com.bipul.fintrack.screens.budget
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bipul.fintrack.data.local.entity.BudgetEntity
+import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.data.model.CategoryExpense
 import com.bipul.fintrack.data.repository.BudgetRepository
 import com.bipul.fintrack.data.repository.TransactionRepository
@@ -29,8 +29,12 @@ import javax.inject.Inject
 @HiltViewModel
 class BudgetViewModel @Inject constructor(
     private val repository: BudgetRepository,
-    private val transactionRepository: TransactionRepository
+    private val transactionRepository: TransactionRepository,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
+
+    private val currentUserId: Long
+        get() = sessionManager.getUserId()
 
     private val monthFormatter =
         DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
@@ -41,7 +45,6 @@ class BudgetViewModel @Inject constructor(
     val selectedMonth: StateFlow<String> =
         _selectedMonth.asStateFlow()
 
-    // Change selected month
     fun selectMonth(month: String) {
         _selectedMonth.value = month
     }
@@ -50,7 +53,16 @@ class BudgetViewModel @Inject constructor(
     val budgets: StateFlow<List<BudgetEntity>> =
         selectedMonth
             .flatMapLatest { month ->
-                repository.getBudgetsByMonth(month)
+                val userId = currentUserId
+
+                if (userId <= 0L) {
+                    kotlinx.coroutines.flow.flowOf(emptyList())
+                } else {
+                    repository.getBudgetsByMonth(
+                        month = month,
+                        userId = userId
+                    )
+                }
             }
             .stateIn(
                 scope = viewModelScope,
@@ -83,11 +95,11 @@ class BudgetViewModel @Inject constructor(
 
                 transactionRepository.getTransactionsBetween(
                     startDate = startDate,
-                    endDate = endDate
+                    endDate = endDate,
+                    userId = currentUserId
                 )
             }
             .map { transactions ->
-
                 transactions
                     .filter {
                         it.transactionType == "Expense" &&
@@ -117,9 +129,17 @@ class BudgetViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             try {
+                val userId = currentUserId
+
+                if (userId <= 0L || amount <= 0.0) {
+                    onResult(false)
+                    return@launch
+                }
+
                 val exists = repository.existsBudget(
                     categoryId = categoryId,
-                    month = month
+                    month = month,
+                    userId = userId
                 )
 
                 if (exists) {
@@ -130,7 +150,8 @@ class BudgetViewModel @Inject constructor(
                 val budget = BudgetEntity(
                     categoryId = categoryId,
                     amount = amount,
-                    month = month
+                    month = month,
+                    userId = userId
                 )
 
                 repository.insertBudget(budget)
@@ -146,14 +167,32 @@ class BudgetViewModel @Inject constructor(
     // Delete budget
     fun deleteBudget(budget: BudgetEntity) {
         viewModelScope.launch {
-            repository.deleteBudget(budget)
+            val userId = currentUserId
+
+            if (userId <= 0L || budget.userId != userId) {
+                return@launch
+            }
+
+            repository.deleteBudget(
+                budgetId = budget.budgetId,
+                userId = userId
+            )
         }
     }
 
     // Update budget
     fun updateBudget(budget: BudgetEntity) {
         viewModelScope.launch {
-            repository.updateBudget(budget)
+            val userId = currentUserId
+
+            if (userId <= 0L || budget.userId != userId) {
+                return@launch
+            }
+
+            repository.updateBudget(
+                budget = budget,
+                userId = userId
+            )
         }
     }
 
@@ -163,9 +202,7 @@ class BudgetViewModel @Inject constructor(
     ): Flow<List<CategoryExpense>> {
 
         return categoryExpenses.map { expenses ->
-
             expenses.map { (categoryId, amount) ->
-
                 CategoryExpense(
                     categoryId = categoryId,
                     categoryName = categoryNames[categoryId]

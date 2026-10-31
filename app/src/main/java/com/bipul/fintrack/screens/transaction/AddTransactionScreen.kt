@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.bipul.fintrack.screens.category.CategoryViewModel
+import com.bipul.fintrack.data.local.session.SessionManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +66,12 @@ fun AddTransactionScreen(
     val categories by categoryViewModel.categories.collectAsState(
         initial = emptyList()
     )
+
+    val sessionManager = remember(context) {
+        SessionManager(context)
+    }
+
+    val currentUserId = sessionManager.getUserId()
 
     var amount by remember {
         mutableStateOf("")
@@ -598,14 +605,19 @@ fun AddTransactionScreen(
         Button(
             onClick = {
 
-                val amountValue =
-                    amount.toDoubleOrNull()
+                val amountValue = amount.toDoubleOrNull()
 
-                if (
-                    amountValue == null ||
-                    amountValue <= 0
-                ) {
+                if (currentUserId <= 0L) {
+                    Toast.makeText(
+                        context,
+                        "Session expired. Please login again.",
+                        Toast.LENGTH_SHORT
+                    ).show()
 
+                    return@Button
+                }
+
+                if (amountValue == null || amountValue <= 0.0) {
                     Toast.makeText(
                         context,
                         "Please enter a valid amount",
@@ -644,7 +656,8 @@ fun AddTransactionScreen(
                             amount = amountValue,
                             transactionType = "Income",
                             note = note.trim(),
-                            categoryId = categoryId
+                            categoryId = categoryId,
+                            userId = currentUserId
                         )
 
                         Toast.makeText(
@@ -708,7 +721,8 @@ fun AddTransactionScreen(
                             amount = amountValue,
                             transactionType = "Expense",
                             note = note.trim(),
-                            categoryId = categoryId
+                            categoryId = categoryId,
+                            userId = currentUserId
                         )
 
                         Toast.makeText(
@@ -740,9 +754,9 @@ fun AddTransactionScreen(
                         amount = amountValue,
                         transactionType = "Expense",
                         note = note.trim(),
-                        categoryId = categoryId
+                        categoryId = categoryId,
+                        userId = currentUserId
                     )
-
                     Toast.makeText(
                         context,
                         "Expense saved successfully",

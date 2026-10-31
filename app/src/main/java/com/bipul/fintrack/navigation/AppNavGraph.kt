@@ -4,6 +4,8 @@ package com.bipul.fintrack.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -35,10 +37,11 @@ fun WelcomeNavGraph(
     biometricPreferences: BiometricPreferences,
     activity: FragmentActivity
 ) {
-    val biometricEnabled by biometricPreferences.isBiometricEnabled.collectAsState(
-        initial = false
-    )
+    val currentUserId = sessionManager.getUserId()
 
+    val biometricEnabled by remember(currentUserId) {
+        biometricPreferences.isBiometricEnabled(currentUserId)
+    }.collectAsState(initial = false)
     NavHost(
         navController = navController,
         startDestination = AppRoutes.SplashScreen.route

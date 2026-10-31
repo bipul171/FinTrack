@@ -1,11 +1,14 @@
 
 package com.bipul.fintrack.screens.transaction
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bipul.fintrack.data.local.entity.TransactionEntity
+import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.data.repository.TransactionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,30 +25,28 @@ import javax.inject.Inject
 
 @HiltViewModel
 class TransactionViewModel @Inject constructor(
-    private val repository: TransactionRepository
+    private val repository: TransactionRepository,
+    @ApplicationContext context: Context
 ) : ViewModel() {
 
-    // ==========================================
+    private val sessionManager = SessionManager(context)
+
+    private val currentUserId: Long
+        get() = sessionManager.getUserId()
+
     // ALL TRANSACTIONS
-    // ==========================================
-
     val transactions: Flow<List<TransactionEntity>> =
-        repository.getAllTransactions()
+        repository.getAllTransactions(currentUserId)
 
-    // ==========================================
     // CURRENT MONTH TRANSACTIONS
-    // ==========================================
-
     val currentMonthTransactions: Flow<List<TransactionEntity>> =
         repository.getTransactionsBetween(
             startDate = getStartOfCurrentMonth(),
-            endDate = getStartOfNextMonth()
+            endDate = getStartOfNextMonth(),
+            userId = currentUserId
         )
 
-    // ==========================================
     // SEARCH STATE
-    // ==========================================
-
     private val _searchQuery = MutableStateFlow("")
 
     val searchQuery: StateFlow<String> =
@@ -55,10 +56,7 @@ class TransactionViewModel @Inject constructor(
         _searchQuery.value = query
     }
 
-    // ==========================================
     // TRANSACTION TYPE FILTER
-    // ==========================================
-
     private val _transactionType = MutableStateFlow("All")
 
     val transactionType: StateFlow<String> =
@@ -68,10 +66,7 @@ class TransactionViewModel @Inject constructor(
         _transactionType.value = type
     }
 
-    // ==========================================
     // CATEGORY FILTER
-    // ==========================================
-
     private val _categoryId = MutableStateFlow<Long?>(null)
 
     val categoryId: StateFlow<Long?> =
@@ -81,10 +76,7 @@ class TransactionViewModel @Inject constructor(
         _categoryId.value = id
     }
 
-    // ==========================================
     // DATE RANGE FILTER
-    // ==========================================
-
     private val _startDate = MutableStateFlow<Long?>(null)
 
     val startDate: StateFlow<Long?> =
@@ -103,10 +95,7 @@ class TransactionViewModel @Inject constructor(
         _endDate.value = end
     }
 
-    // ==========================================
     // FILTER PARAMETERS
-    // ==========================================
-
     private data class FilterParams(
         val searchQuery: String,
         val type: String,
@@ -115,10 +104,7 @@ class TransactionViewModel @Inject constructor(
         val endDate: Long?
     )
 
-    // ==========================================
     // FILTERED TRANSACTIONS
-    // ==========================================
-
     @OptIn(ExperimentalCoroutinesApi::class)
     val filteredTransactions: StateFlow<List<TransactionEntity>> =
         combine(
@@ -128,7 +114,6 @@ class TransactionViewModel @Inject constructor(
             _startDate,
             _endDate
         ) { search, type, category, start, end ->
-
             FilterParams(
                 searchQuery = search.trim(),
                 type = type,
@@ -136,27 +121,22 @@ class TransactionViewModel @Inject constructor(
                 startDate = start,
                 endDate = end
             )
-
         }.flatMapLatest { filters ->
-
             repository.filterTransactions(
                 searchQuery = filters.searchQuery,
                 type = filters.type,
                 categoryId = filters.categoryId,
                 startDate = filters.startDate,
-                endDate = filters.endDate
+                endDate = filters.endDate,
+                userId = currentUserId
             )
-
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList()
         )
 
-    // ==========================================
     // RESET FILTERS
-    // ==========================================
-
     fun resetFilters() {
         _searchQuery.value = ""
         _transactionType.value = "All"
@@ -165,10 +145,7 @@ class TransactionViewModel @Inject constructor(
         _endDate.value = null
     }
 
-    // ==========================================
     // ADD TRANSACTION
-    // ==========================================
-
     fun addTransaction(
         amount: Double,
         transactionType: String,
@@ -177,49 +154,63 @@ class TransactionViewModel @Inject constructor(
         userId: Long? = null
     ) {
         viewModelScope.launch {
+            val activeUserId = currentUserId
+
+            if (activeUserId <= 0L) return@launch
+
+            // Reject a mismatched user ID supplied by the UI.
+            if (userId != null && userId != activeUserId) {
+                return@launch
+            }
 
             val transaction = TransactionEntity(
                 amount = amount,
                 transactionType = transactionType,
                 note = note,
                 categoryId = categoryId,
-                userId = userId
+                userId = activeUserId
             )
 
             repository.insertTransaction(transaction)
         }
     }
 
-    // ==========================================
     // UPDATE TRANSACTION
-    // ==========================================
-
     fun updateTransaction(
         transaction: TransactionEntity
     ) {
         viewModelScope.launch {
-            repository.updateTransaction(transaction)
+            val activeUserId = currentUserId
+
+            if (activeUserId <= 0L) return@launch
+            if (transaction.userId != activeUserId) return@launch
+
+            repository.updateTransaction(
+                transaction = transaction,
+                userId = activeUserId
+            )
         }
     }
 
-    // ==========================================
     // DELETE TRANSACTION
-    // ==========================================
-
     fun deleteTransaction(
         transaction: TransactionEntity
     ) {
         viewModelScope.launch {
-            repository.deleteTransaction(transaction)
+            val activeUserId = currentUserId
+
+            if (activeUserId <= 0L) return@launch
+            if (transaction.userId != activeUserId) return@launch
+
+            repository.deleteTransaction(
+                transaction = transaction,
+                userId = activeUserId
+            )
         }
     }
 
-    // ==========================================
     // CURRENT MONTH DATE HELPERS
-    // ==========================================
-
     private fun getStartOfCurrentMonth(): Long {
-
         val startOfMonth = LocalDate
             .now()
             .withDayOfMonth(1)
@@ -231,7 +222,6 @@ class TransactionViewModel @Inject constructor(
     }
 
     private fun getStartOfNextMonth(): Long {
-
         val startOfNextMonth = LocalDate
             .now()
             .withDayOfMonth(1)

@@ -3,8 +3,6 @@ package com.bipul.fintrack.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.Delete
-import androidx.room.Update
 import androidx.room.Query
 import com.bipul.fintrack.data.local.entity.TransactionEntity
 import kotlinx.coroutines.flow.Flow
@@ -12,79 +10,86 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface TransactionDao {
 
-    // ==========================================
     // INSERT TRANSACTION
-    // ==========================================
-
     @Insert
     suspend fun insertTransaction(
         transaction: TransactionEntity
     )
 
-    // ==========================================
-    // UPDATE TRANSACTION
-    // ==========================================
-
-    @Update
+    // UPDATE TRANSACTION - USER SPECIFIC
+    @Query("""
+        UPDATE transactions
+        SET amount = :amount,
+            transactionType = :transactionType,
+            date = :date,
+            note = :note,
+            categoryId = :categoryId
+        WHERE transactionId = :transactionId
+        AND userId = :userId
+    """)
     suspend fun updateTransaction(
-        transaction: TransactionEntity
+        transactionId: Long,
+        userId: Long,
+        amount: Double,
+        transactionType: String,
+        date: Long,
+        note: String,
+        categoryId: Long?
     )
 
-    // ==========================================
-    // DELETE TRANSACTION
-    // ==========================================
-
-    @Delete
+    // DELETE TRANSACTION - USER SPECIFIC
+    @Query("""
+        DELETE FROM transactions
+        WHERE transactionId = :transactionId
+        AND userId = :userId
+    """)
     suspend fun deleteTransaction(
-        transaction: TransactionEntity
+        transactionId: Long,
+        userId: Long
     )
 
-    // ==========================================
-    // GET ALL TRANSACTIONS
-    // ==========================================
-
+    // GET ALL TRANSACTIONS - USER SPECIFIC
     @Query("""
         SELECT * FROM transactions
+        WHERE userId = :userId
         ORDER BY date DESC
     """)
-    fun getAllTransactions(): Flow<List<TransactionEntity>>
+    fun getAllTransactions(
+        userId: Long
+    ): Flow<List<TransactionEntity>>
 
-    // ==========================================
-    // GET EXPENSE BY CATEGORY
-    // ==========================================
-
+    // GET EXPENSE BY CATEGORY - USER SPECIFIC
     @Query("""
         SELECT COALESCE(SUM(amount), 0)
         FROM transactions
         WHERE categoryId = :categoryId
         AND transactionType = 'Expense'
+        AND userId = :userId
     """)
     fun getExpenseByCategory(
-        categoryId: Long
+        categoryId: Long,
+        userId: Long
     ): Flow<Double>
 
-    // ==========================================
-    // GET TRANSACTIONS BETWEEN DATES
-    // ==========================================
-
+    // GET TRANSACTIONS BETWEEN DATES - USER SPECIFIC
     @Query("""
         SELECT * FROM transactions
-        WHERE date >= :startDate
+        WHERE userId = :userId
+        AND date >= :startDate
         AND date < :endDate
         ORDER BY date DESC
     """)
     fun getTransactionsBetween(
         startDate: Long,
-        endDate: Long
+        endDate: Long,
+        userId: Long
     ): Flow<List<TransactionEntity>>
 
-    // ==========================================
-    // SEARCH AND FILTER TRANSACTIONS
-    // ==========================================
-
+    // SEARCH AND FILTER - USER SPECIFIC
     @Query("""
         SELECT * FROM transactions
-        WHERE (:searchQuery = '' OR note LIKE '%' || :searchQuery || '%')
+        WHERE userId = :userId
+        AND (:searchQuery = '' OR note LIKE '%' || :searchQuery || '%')
         AND (:type = 'All' OR transactionType = :type)
         AND (:categoryId IS NULL OR categoryId = :categoryId)
         AND (:startDate IS NULL OR date >= :startDate)
@@ -96,6 +101,7 @@ interface TransactionDao {
         type: String,
         categoryId: Long?,
         startDate: Long?,
-        endDate: Long?
+        endDate: Long?,
+        userId: Long
     ): Flow<List<TransactionEntity>>
 }

@@ -1,6 +1,6 @@
-
 package com.bipul.fintrack.screens.settings
 
+import androidx.biometric.BiometricManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,20 +42,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
-import androidx.navigation.NavHostController
-import com.bipul.fintrack.data.local.preferences.SettingsDataStore
-import kotlinx.coroutines.launch
-import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
+import androidx.navigation.NavHostController
 import com.bipul.fintrack.data.local.preferences.BiometricPreferences
+import com.bipul.fintrack.data.local.preferences.SettingsDataStore
+import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.util.security.BiometricHelper
-import androidx.biometric.BiometricManager
 import kotlinx.coroutines.launch
+
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,10 +68,17 @@ fun SettingsScreen(
         BiometricPreferences(context)
     }
 
+    val sessionManager = remember(context) {
+        SessionManager(context)
+    }
+
+    val currentUserId = sessionManager.getUserId()
+
     val scope = rememberCoroutineScope()
 
-    val biometricEnabled by biometricPreferences
-        .isBiometricEnabled.collectAsState(initial = false)
+    val biometricEnabled by remember(currentUserId) {
+        biometricPreferences.isBiometricEnabled(currentUserId)
+    }.collectAsState(initial = false)
 
     var biometricMessage by remember {
         mutableStateOf<String?>(null)
@@ -86,13 +91,6 @@ fun SettingsScreen(
         initial = "SYSTEM"
     )
 
-    var notificationsEnabled by remember {
-        mutableStateOf(true)
-    }
-
-    var vibrationEnabled by remember {
-        mutableStateOf(true)
-    }
 
     var showThemeDialog by remember {
         mutableStateOf(false)
@@ -150,14 +148,10 @@ fun SettingsScreen(
             ) {
                 Column {
 
-                    SettingsSwitchRow(
+                    SettingsInfoRow(
                         icon = Icons.Default.Notifications,
                         title = "Notifications",
-                        subtitle = "Manage notification preferences",
-                        checked = notificationsEnabled,
-                        onCheckedChange = {
-                            notificationsEnabled = it
-                        }
+                        subtitle = "Notification preferences will be available in a future update."
                     )
 
                     HorizontalDivider(
@@ -171,7 +165,6 @@ fun SettingsScreen(
                         subtitle = "Enable or disable dark appearance",
                         checked = darkModeEnabled,
                         onCheckedChange = { enabled ->
-
                             scope.launch {
                                 settingsDataStore.saveThemeMode(
                                     if (enabled) "DARK" else "SYSTEM"
@@ -185,14 +178,10 @@ fun SettingsScreen(
                         color = colors.outline.copy(alpha = 0.25f)
                     )
 
-                    SettingsSwitchRow(
+                    SettingsInfoRow(
                         icon = Icons.Default.Vibration,
                         title = "Vibration",
-                        subtitle = "Enable vibration feedback",
-                        checked = vibrationEnabled,
-                        onCheckedChange = {
-                            vibrationEnabled = it
-                        }
+                        subtitle = "Vibration preferences will be available in a future update."
                     )
                 }
             }
@@ -220,7 +209,10 @@ fun SettingsScreen(
 
                         if (!enabled) {
                             scope.launch {
-                                biometricPreferences.setBiometricEnabled(false)
+                                biometricPreferences.setBiometricEnabled(
+                                    userId = currentUserId,
+                                    enabled = false
+                                )
                             }
                         } else {
 
@@ -236,7 +228,10 @@ fun SettingsScreen(
                                         activity = activity,
                                         onSuccess = {
                                             scope.launch {
-                                                biometricPreferences.setBiometricEnabled(true)
+                                                biometricPreferences.setBiometricEnabled(
+                                                    userId = currentUserId,
+                                                    enabled = true
+                                                )
                                             }
                                         },
                                         onError = { message ->
@@ -510,6 +505,52 @@ private fun SettingsNavigationRow(
             imageVector = Icons.Default.ChevronRight,
             contentDescription = "Open $title",
             tint = colors.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun SettingsInfoRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String
+) {
+    val colors = MaterialTheme.colorScheme
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colors.primary,
+            modifier = Modifier.size(24.dp)
+        )
+
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurface
+            )
+
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant
+            )
+        }
+
+        Text(
+            text = "Soon",
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.primary
         )
     }
 }

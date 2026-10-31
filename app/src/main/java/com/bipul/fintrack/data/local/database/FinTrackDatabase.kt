@@ -2,6 +2,8 @@ package com.bipul.fintrack.data.local.database
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.bipul.fintrack.data.local.dao.BudgetDao
 import com.bipul.fintrack.data.local.dao.CategoryDao
 import com.bipul.fintrack.data.local.dao.TransactionDao
@@ -11,6 +13,14 @@ import com.bipul.fintrack.data.local.entity.CategoryEntity
 import com.bipul.fintrack.data.local.entity.TransactionEntity
 import com.bipul.fintrack.data.local.entity.UserEntity
 
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE budgets ADD COLUMN userId INTEGER"
+        )
+    }
+}
+
 @Database(
     entities = [
         TransactionEntity::class,
@@ -18,7 +28,7 @@ import com.bipul.fintrack.data.local.entity.UserEntity
         BudgetEntity::class,
         UserEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class FinTrackDatabase : RoomDatabase() {
