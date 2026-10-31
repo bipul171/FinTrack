@@ -28,5 +28,7 @@ sealed class AppRoutes(val route: String) {
     data object ForgotPassword : AppRoutes(route = "forgot_password")
 
     object Settings : AppRoutes("settings")
+
+    object BiometricLock : AppRoutes("biometric_lock")
     object ChangePassword : AppRoutes("change_password")
 }
