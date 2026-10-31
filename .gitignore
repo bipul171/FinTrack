@@ -21,3 +21,7 @@ local.properties
 # Local generated files
 /.artifacts/
 /Fintrack_Image
+# Local Room Database
+/fintrack_database
+/fintrack_database-shm
+/fintrack_database-wal

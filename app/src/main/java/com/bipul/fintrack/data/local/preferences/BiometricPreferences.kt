@@ -16,19 +16,26 @@ class BiometricPreferences(
     private val context: Context
 ) {
 
-    companion object {
-        private val BIOMETRIC_ENABLED =
-            booleanPreferencesKey("biometric_enabled")
+    fun isBiometricEnabled(userId: Long): Flow<Boolean> {
+        val biometricKey = booleanPreferencesKey(
+            "biometric_enabled_$userId"
+        )
+
+        return context.biometricDataStore.data.map { preferences ->
+            preferences[biometricKey] ?: false
+        }
     }
 
-    val isBiometricEnabled: Flow<Boolean> =
-        context.biometricDataStore.data.map { preferences ->
-            preferences[BIOMETRIC_ENABLED] ?: false
-        }
+    suspend fun setBiometricEnabled(
+        userId: Long,
+        enabled: Boolean
+    ) {
+        val biometricKey = booleanPreferencesKey(
+            "biometric_enabled_$userId"
+        )
 
-    suspend fun setBiometricEnabled(enabled: Boolean) {
         context.biometricDataStore.edit { preferences ->
-            preferences[BIOMETRIC_ENABLED] = enabled
+            preferences[biometricKey] = enabled
         }
     }
 }

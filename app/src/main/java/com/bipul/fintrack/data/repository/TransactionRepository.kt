@@ -9,78 +9,81 @@ class TransactionRepository(
     private val transactionDao: TransactionDao
 ) {
 
-    // ==========================================
     // INSERT TRANSACTION
-    // ==========================================
-
     suspend fun insertTransaction(
         transaction: TransactionEntity
-    ) =
-        transactionDao.insertTransaction(transaction)
+    ) = transactionDao.insertTransaction(transaction)
 
-    // ==========================================
-    // UPDATE TRANSACTION
-    // ==========================================
-
+    // UPDATE TRANSACTION - USER SPECIFIC
     suspend fun updateTransaction(
-        transaction: TransactionEntity
-    ) =
-        transactionDao.updateTransaction(transaction)
+        transaction: TransactionEntity,
+        userId: Long
+    ) {
+        transactionDao.updateTransaction(
+            transactionId = transaction.transactionId,
+            userId = userId,
+            amount = transaction.amount,
+            transactionType = transaction.transactionType,
+            date = transaction.date,
+            note = transaction.note,
+            categoryId = transaction.categoryId
+        )
+    }
 
-    // ==========================================
-    // DELETE TRANSACTION
-    // ==========================================
-
+    // DELETE TRANSACTION - USER SPECIFIC
     suspend fun deleteTransaction(
-        transaction: TransactionEntity
-    ) =
-        transactionDao.deleteTransaction(transaction)
+        transaction: TransactionEntity,
+        userId: Long
+    ) {
+        transactionDao.deleteTransaction(
+            transactionId = transaction.transactionId,
+            userId = userId
+        )
+    }
 
-    // ==========================================
     // GET ALL TRANSACTIONS
-    // ==========================================
-
-    fun getAllTransactions(): Flow<List<TransactionEntity>> =
-        transactionDao.getAllTransactions()
-
-    // ==========================================
-    // GET EXPENSE BY CATEGORY
-    // ==========================================
-
-    fun getExpenseByCategory(
-        categoryId: Long
-    ): Flow<Double> =
-        transactionDao.getExpenseByCategory(categoryId)
-
-    // ==========================================
-    // GET TRANSACTIONS BETWEEN DATES
-    // ==========================================
-
-    fun getTransactionsBetween(
-        startDate: Long,
-        endDate: Long
+    fun getAllTransactions(
+        userId: Long
     ): Flow<List<TransactionEntity>> =
-        transactionDao.getTransactionsBetween(
-            startDate,
-            endDate
+        transactionDao.getAllTransactions(userId)
+
+    // GET EXPENSE BY CATEGORY
+    fun getExpenseByCategory(
+        categoryId: Long,
+        userId: Long
+    ): Flow<Double> =
+        transactionDao.getExpenseByCategory(
+            categoryId,
+            userId
         )
 
-    // ==========================================
-    // SEARCH AND FILTER TRANSACTIONS
-    // ==========================================
+    // GET TRANSACTIONS BETWEEN DATES
+    fun getTransactionsBetween(
+        startDate: Long,
+        endDate: Long,
+        userId: Long
+    ): Flow<List<TransactionEntity>> =
+        transactionDao.getTransactionsBetween(
+            startDate = startDate,
+            endDate = endDate,
+            userId = userId
+        )
 
+    // SEARCH AND FILTER
     fun filterTransactions(
         searchQuery: String,
         type: String,
         categoryId: Long?,
         startDate: Long?,
-        endDate: Long?
+        endDate: Long?,
+        userId: Long
     ): Flow<List<TransactionEntity>> =
         transactionDao.filterTransactions(
             searchQuery = searchQuery,
             type = type,
             categoryId = categoryId,
             startDate = startDate,
-            endDate = endDate
+            endDate = endDate,
+            userId = userId
         )
 }

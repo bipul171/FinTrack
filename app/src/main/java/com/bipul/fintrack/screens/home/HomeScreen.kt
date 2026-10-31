@@ -71,8 +71,14 @@ import java.util.Calendar
 @Composable
 fun HomeScreen(
     navController: NavHostController,
-    viewModel: TransactionViewModel = hiltViewModel()
+    viewModel: TransactionViewModel = hiltViewModel(),
+    homeViewModel: HomeViewModel = hiltViewModel()
 ) {
+
+    val userName by homeViewModel.userName.collectAsState(
+        initial = "User"
+    )
+
     var showIncomeDialog by remember {
         mutableStateOf(false)
     }
@@ -86,6 +92,8 @@ fun HomeScreen(
     )
 
     val categoryViewModel: CategoryViewModel = hiltViewModel()
+
+
 
     val categories by categoryViewModel.categories.collectAsState(
         initial = emptyList()
@@ -240,6 +248,7 @@ fun HomeScreen(
 
             item {
                 HomeHeader(
+                    userName = userName,
                     onProfileClick = {
                         navController.navigate(AppRoutes.Profile.route)
                     }
@@ -351,6 +360,7 @@ fun HomeScreen(
 
 @Composable
 fun HomeHeader(
+    userName: String,
     onProfileClick: () -> Unit
 ) {
     val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -407,7 +417,7 @@ fun HomeHeader(
             )
 
             Text(
-                text = "Md. Bipul Mia",
+                text = userName,
                 fontSize = 25.sp,
                 fontWeight = FontWeight.Bold,
                 color = nameColor
