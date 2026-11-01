@@ -560,32 +560,35 @@ fun SignUpScreen(
                             }
 
                             else -> {
-
-                                val passwordHash =
-                                    PasswordHasher.hash(password)
-
-                                viewModel.registerUser(
-                                    fullName = fullName.trim(),
-                                    username = username.trim(),
-                                    email = email.trim(),
-                                    passwordHash = passwordHash
-                                ) { success, message ->
-
-                                    if (success) {
-
-                                        navController.navigate(
-                                            AppRoutes.SignIn.route
-                                        ) {
-                                            popUpTo(
-                                                AppRoutes.SignUp.route
-                                            ) {
-                                                inclusive = true
+                                if (username.any { it.isWhitespace() }) {
+                                    errorMessage = "Username cannot contain spaces."
+                                } else if (email.any { it.isWhitespace() }) {
+                                    errorMessage = "Email cannot contain spaces."
+                                } else if (password.length < 8) {
+                                    errorMessage = "Password must be at least 8 characters."
+                                } else if (password.any { it.isWhitespace() }) {
+                                    errorMessage = "Password cannot contain spaces."
+                                }
+                                if (password.length < 8) {
+                                    errorMessage = "Password must be at least 8 characters."
+                                } else if (password.any { it.isWhitespace() }) {
+                                    errorMessage = "Password cannot contain spaces."
+                                }else {
+                                    viewModel.registerUser(
+                                        fullName = fullName.trim(),
+                                        username = username.trim(),
+                                        email = email.trim(),
+                                        password = password
+                                    ) { success, message ->
+                                        if (success) {
+                                            navController.navigate(AppRoutes.SignIn.route) {
+                                                popUpTo(AppRoutes.SignUp.route) {
+                                                    inclusive = true
+                                                }
                                             }
+                                        } else {
+                                            errorMessage = message
                                         }
-
-                                    } else {
-
-                                        errorMessage = message
                                     }
                                 }
                             }
