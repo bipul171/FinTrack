@@ -19,5 +19,5 @@ data class TransactionEntity(
 
     val categoryId: Long? = null,
 
-    val userId: Long? = null
+    val userId: Long
 )
