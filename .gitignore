@@ -25,3 +25,7 @@ local.properties
 /fintrack_database
 /fintrack_database-shm
 /fintrack_database-wal
+
+# FinTrack Database Backups
+/fintrack_backup.db*
+/fintrack_final.db*
