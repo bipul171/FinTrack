@@ -87,9 +87,13 @@ fun HomeScreen(
         mutableStateOf(false)
     }
 
-    val transactions by viewModel.currentMonthTransactions.collectAsState(
+    // All-time transactions are used for lifetime balance and recent activity.
+    val allTransactions by viewModel.transactions.collectAsState(
         initial = emptyList()
     )
+
+    // Financial summary separates lifetime totals from current-month totals.
+    val financialSummary by viewModel.financialSummary.collectAsState()
 
     val categoryViewModel: CategoryViewModel = hiltViewModel()
 
@@ -99,43 +103,12 @@ fun HomeScreen(
         initial = emptyList()
     )
 
-    val totalIncome = transactions
-        .filter {
-            it.transactionType.equals(
-                "Income",
-                ignoreCase = true
-            )
-        }
-        .sumOf {
-            it.amount
-        }
-
-    val totalExpense = transactions
-        .filter {
-            it.transactionType.equals(
-                "Expense",
-                ignoreCase = true
-            )
-        }
-        .sumOf {
-            it.amount
-        }
-
-    val totalBalance = totalIncome - totalExpense
-
-    val totalTransactions = transactions.size
-
-    val maxAmount = maxOf(
-        totalIncome,
-        totalExpense,
-        1.0
-    )
-
-    val incomeProgress =
-        (totalIncome / maxAmount).toFloat()
-
-    val expenseProgress =
-        (totalExpense / maxAmount).toFloat()
+    val totalBalance = financialSummary.lifetimeIncome - financialSummary.lifetimeExpense
+    val monthlyIncome = financialSummary.monthlyIncome
+    val monthlyExpense = financialSummary.monthlyExpense
+    val totalTransactions = financialSummary.monthlyTransactionCount
+    val incomeProgress = financialSummary.incomeProgress
+    val expenseProgress = financialSummary.expenseProgress
 
     val context = LocalContext.current
 
@@ -263,8 +236,8 @@ fun HomeScreen(
 
             item {
                 IncomeExpenseSection(
-                    income = totalIncome,
-                    expense = totalExpense
+                    income = monthlyIncome,
+                    expense = monthlyExpense
                 )
             }
 
@@ -282,8 +255,8 @@ fun HomeScreen(
             item {
 
                 MonthlySummarySection(
-                    totalIncome = totalIncome,
-                    totalExpense = totalExpense,
+                    totalIncome = monthlyIncome,
+                    totalExpense = monthlyExpense,
                     totalTransactions = totalTransactions,
                     incomeProgress = incomeProgress,
                     expenseProgress = expenseProgress
@@ -294,7 +267,7 @@ fun HomeScreen(
                 )
 
                 RecentTransactionsSection(
-                    transactions = transactions,
+                    transactions = allTransactions,
                     categoryMap = categories.associateBy { it.categoryId }
                 )
             }
