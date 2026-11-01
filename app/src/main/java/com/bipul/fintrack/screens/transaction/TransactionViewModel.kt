@@ -1,14 +1,11 @@
-
 package com.bipul.fintrack.screens.transaction
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bipul.fintrack.data.local.entity.TransactionEntity
 import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.data.repository.TransactionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,40 +14,97 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 
+/** Financial totals displayed on the Home dashboard. */
+data class FinancialSummary(
+    val lifetimeIncome: Double = 0.0,
+    val lifetimeExpense: Double = 0.0,
+    val monthlyIncome: Double = 0.0,
+    val monthlyExpense: Double = 0.0,
+    val monthlyTransactionCount: Int = 0,
+    val incomeProgress: Float = 0f,
+    val expenseProgress: Float = 0f
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TransactionViewModel @Inject constructor(
     private val repository: TransactionRepository,
-    @ApplicationContext context: Context
+    private val sessionManager: SessionManager
 ) : ViewModel() {
-
-    private val sessionManager = SessionManager(context)
 
     private val currentUserId: Long
         get() = sessionManager.getUserId()
 
-    // ALL TRANSACTIONS
+    // ALL TRANSACTIONS - SESSION AWARE
     val transactions: Flow<List<TransactionEntity>> =
-        repository.getAllTransactions(currentUserId)
+        sessionManager.userId.flatMapLatest { userId ->
+            if (userId <= 0L) {
+                flowOf(emptyList())
+            } else {
+                repository.getAllTransactions(userId)
+            }
+        }
 
-    // CURRENT MONTH TRANSACTIONS
+    // CURRENT MONTH TRANSACTIONS - SESSION AWARE
     val currentMonthTransactions: Flow<List<TransactionEntity>> =
-        repository.getTransactionsBetween(
-            startDate = getStartOfCurrentMonth(),
-            endDate = getStartOfNextMonth(),
-            userId = currentUserId
+        sessionManager.userId.flatMapLatest { userId ->
+            if (userId <= 0L) {
+                flowOf(emptyList())
+            } else {
+                repository.getTransactionsBetween(
+                    startDate = getStartOfCurrentMonth(),
+                    endDate = getStartOfNextMonth(),
+                    userId = userId
+                )
+            }
+        }
+
+    // LIFETIME AND CURRENT-MONTH FINANCIAL SUMMARY
+    val financialSummary: StateFlow<FinancialSummary> =
+        combine(transactions, currentMonthTransactions) { all, monthly ->
+            val lifetimeIncome = all
+                .filter { it.transactionType.equals("Income", ignoreCase = true) }
+                .sumOf { it.amount }
+
+            val lifetimeExpense = all
+                .filter { it.transactionType.equals("Expense", ignoreCase = true) }
+                .sumOf { it.amount }
+
+            val monthlyIncome = monthly
+                .filter { it.transactionType.equals("Income", ignoreCase = true) }
+                .sumOf { it.amount }
+
+            val monthlyExpense = monthly
+                .filter { it.transactionType.equals("Expense", ignoreCase = true) }
+                .sumOf { it.amount }
+
+            val maxAmount = maxOf(monthlyIncome, monthlyExpense, 1.0)
+
+            FinancialSummary(
+                lifetimeIncome = lifetimeIncome,
+                lifetimeExpense = lifetimeExpense,
+                monthlyIncome = monthlyIncome,
+                monthlyExpense = monthlyExpense,
+                monthlyTransactionCount = monthly.size,
+                incomeProgress = (monthlyIncome / maxAmount).toFloat(),
+                expenseProgress = (monthlyExpense / maxAmount).toFloat()
+            )
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = FinancialSummary()
         )
 
     // SEARCH STATE
     private val _searchQuery = MutableStateFlow("")
-
-    val searchQuery: StateFlow<String> =
-        _searchQuery.asStateFlow()
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
@@ -58,9 +112,7 @@ class TransactionViewModel @Inject constructor(
 
     // TRANSACTION TYPE FILTER
     private val _transactionType = MutableStateFlow("All")
-
-    val transactionType: StateFlow<String> =
-        _transactionType.asStateFlow()
+    val transactionType: StateFlow<String> = _transactionType.asStateFlow()
 
     fun updateTransactionType(type: String) {
         _transactionType.value = type
@@ -68,9 +120,7 @@ class TransactionViewModel @Inject constructor(
 
     // CATEGORY FILTER
     private val _categoryId = MutableStateFlow<Long?>(null)
-
-    val categoryId: StateFlow<Long?> =
-        _categoryId.asStateFlow()
+    val categoryId: StateFlow<Long?> = _categoryId.asStateFlow()
 
     fun updateCategoryFilter(id: Long?) {
         _categoryId.value = id
@@ -78,19 +128,12 @@ class TransactionViewModel @Inject constructor(
 
     // DATE RANGE FILTER
     private val _startDate = MutableStateFlow<Long?>(null)
-
-    val startDate: StateFlow<Long?> =
-        _startDate.asStateFlow()
+    val startDate: StateFlow<Long?> = _startDate.asStateFlow()
 
     private val _endDate = MutableStateFlow<Long?>(null)
+    val endDate: StateFlow<Long?> = _endDate.asStateFlow()
 
-    val endDate: StateFlow<Long?> =
-        _endDate.asStateFlow()
-
-    fun updateDateFilter(
-        start: Long?,
-        end: Long?
-    ) {
+    fun updateDateFilter(start: Long?, end: Long?) {
         _startDate.value = start
         _endDate.value = end
     }
@@ -104,37 +147,47 @@ class TransactionViewModel @Inject constructor(
         val endDate: Long?
     )
 
-    // FILTERED TRANSACTIONS
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val filteredTransactions: StateFlow<List<TransactionEntity>> =
-        combine(
-            _searchQuery,
-            _transactionType,
-            _categoryId,
-            _startDate,
-            _endDate
-        ) { search, type, category, start, end ->
-            FilterParams(
-                searchQuery = search.trim(),
-                type = type,
-                categoryId = category,
-                startDate = start,
-                endDate = end
-            )
-        }.flatMapLatest { filters ->
+    // COMBINE FILTER PARAMETERS
+    private val filterParams: Flow<FilterParams> = combine(
+        _searchQuery,
+        _transactionType,
+        _categoryId,
+        _startDate,
+        _endDate
+    ) { search, type, category, start, end ->
+        FilterParams(
+            searchQuery = search.trim(),
+            type = type,
+            categoryId = category,
+            startDate = start,
+            endDate = end
+        )
+    }
+
+    // FILTERED TRANSACTIONS - SESSION AWARE
+    val filteredTransactions: StateFlow<List<TransactionEntity>> = combine(
+        filterParams,
+        sessionManager.userId
+    ) { filters, userId ->
+        Pair(filters, userId)
+    }.flatMapLatest { (filters, userId) ->
+        if (userId <= 0L) {
+            flowOf(emptyList())
+        } else {
             repository.filterTransactions(
                 searchQuery = filters.searchQuery,
                 type = filters.type,
                 categoryId = filters.categoryId,
                 startDate = filters.startDate,
                 endDate = filters.endDate,
-                userId = currentUserId
+                userId = userId
             )
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyList()
-        )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
 
     // RESET FILTERS
     fun resetFilters() {
@@ -155,13 +208,10 @@ class TransactionViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             val activeUserId = currentUserId
-
             if (activeUserId <= 0L) return@launch
 
             // Reject a mismatched user ID supplied by the UI.
-            if (userId != null && userId != activeUserId) {
-                return@launch
-            }
+            if (userId != null && userId != activeUserId) return@launch
 
             val transaction = TransactionEntity(
                 amount = amount,
@@ -170,18 +220,14 @@ class TransactionViewModel @Inject constructor(
                 categoryId = categoryId,
                 userId = activeUserId
             )
-
             repository.insertTransaction(transaction)
         }
     }
 
     // UPDATE TRANSACTION
-    fun updateTransaction(
-        transaction: TransactionEntity
-    ) {
+    fun updateTransaction(transaction: TransactionEntity) {
         viewModelScope.launch {
             val activeUserId = currentUserId
-
             if (activeUserId <= 0L) return@launch
             if (transaction.userId != activeUserId) return@launch
 
@@ -193,12 +239,9 @@ class TransactionViewModel @Inject constructor(
     }
 
     // DELETE TRANSACTION
-    fun deleteTransaction(
-        transaction: TransactionEntity
-    ) {
+    fun deleteTransaction(transaction: TransactionEntity) {
         viewModelScope.launch {
             val activeUserId = currentUserId
-
             if (activeUserId <= 0L) return@launch
             if (transaction.userId != activeUserId) return@launch
 
@@ -211,10 +254,7 @@ class TransactionViewModel @Inject constructor(
 
     // CURRENT MONTH DATE HELPERS
     private fun getStartOfCurrentMonth(): Long {
-        val startOfMonth = LocalDate
-            .now()
-            .withDayOfMonth(1)
-
+        val startOfMonth = LocalDate.now().withDayOfMonth(1)
         return startOfMonth
             .atStartOfDay(ZoneId.systemDefault())
             .toInstant()
@@ -222,11 +262,9 @@ class TransactionViewModel @Inject constructor(
     }
 
     private fun getStartOfNextMonth(): Long {
-        val startOfNextMonth = LocalDate
-            .now()
+        val startOfNextMonth = LocalDate.now()
             .withDayOfMonth(1)
             .plusMonths(1)
-
         return startOfNextMonth
             .atStartOfDay(ZoneId.systemDefault())
             .toInstant()
