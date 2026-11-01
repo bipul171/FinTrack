@@ -391,26 +391,27 @@ fun SignInScreen(
                 Button(
                     onClick = {
 
-                        if (
-                            emailOrUsername.isBlank() ||
-                            password.isBlank()
-                        ) {
-                            errorMessage =
-                                "Please enter your email/username and password."
+                        if (emailOrUsername.isBlank() || password.isBlank()) {
+                            errorMessage = "Please enter your email/username and password."
                             return@Button
                         }
 
-                        val passwordHash =
-                            PasswordHasher.hash(password)
+                        if (emailOrUsername.contains(" ")) {
+                            errorMessage = "Email/username cannot contain spaces."
+                            return@Button
+                        }
+
+                        if (password.contains(" ")) {
+                            errorMessage = "Password cannot contain spaces."
+                            return@Button
+                        }
 
                         viewModel.loginUser(
                             emailOrUsername = emailOrUsername.trim(),
-                            passwordHash = passwordHash,
+                            password = password,
                             rememberMe = rememberMe
                         ) { user ->
-
                             if (user != null) {
-
                                 Log.d(
                                     "FinTrackNav",
                                     "Before Home navigation: ${navController.currentDestination?.route}"
@@ -422,11 +423,11 @@ fun SignInScreen(
                                     }
                                     launchSingleTop = true
                                 }
-
                             } else {
                                 errorMessage = "Invalid username/email or password."
                             }
                         }
+
                     },
                     modifier = Modifier
                         .fillMaxWidth()

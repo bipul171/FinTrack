@@ -1,3 +1,4 @@
+
 package com.bipul.fintrack.data.repository
 
 import com.bipul.fintrack.data.local.dao.UserDao
@@ -11,17 +12,15 @@ class UserRepository @Inject constructor(
     suspend fun insertUser(user: UserEntity): Long =
         userDao.insertUser(user)
 
-    suspend fun loginByUsername(
-        username: String,
-        passwordHash: String
+    suspend fun getUserByUsername(
+        username: String
     ): UserEntity? =
-        userDao.loginByUsername(username, passwordHash)
+        userDao.getUserByUsername(username)
 
-    suspend fun loginByEmail(
-        email: String,
-        passwordHash: String
+    suspend fun getUserByEmail(
+        email: String
     ): UserEntity? =
-        userDao.loginByEmail(email, passwordHash)
+        userDao.getUserByEmail(email)
 
     suspend fun usernameExists(username: String): Boolean =
         userDao.usernameExists(username)
@@ -45,8 +44,6 @@ class UserRepository @Inject constructor(
         userDao.updatePassword(userId, passwordHash)
     }
 
-    suspend fun updateUser(user: UserEntity): Int {
-        return userDao.updateUser(user)
-    }
-
+    suspend fun updateUser(user: UserEntity): Int =
+        userDao.updateUser(user)
 }

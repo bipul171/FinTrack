@@ -1,3 +1,4 @@
+
 package com.bipul.fintrack.screens.auth
 
 import androidx.lifecycle.ViewModel
@@ -16,87 +17,134 @@ class UserViewModel @Inject constructor(
     private val sessionManager: SessionManager
 ) : ViewModel() {
 
+    // Register User
     fun registerUser(
         fullName: String,
         username: String,
         email: String,
-        passwordHash: String,
+        password: String,
         onResult: (Boolean, String) -> Unit
     ) {
         viewModelScope.launch {
-            if (repository.usernameExists(username)) {
-                onResult(false, "Username already exists")
-                return@launch
+            try {
+                if (password.length < 8) {
+                    onResult(false, "Password must be at least 8 characters")
+                    return@launch
+                }
+
+                if (password.any { it.isWhitespace() }) {
+                    onResult(false, "Password cannot contain spaces")
+                    return@launch
+                }
+                if (password.isBlank()) {
+                    onResult(false, "Please enter a password")
+                    return@launch
+                }
+                if (email.isBlank()) {
+                    onResult(false, "Please enter your email")
+                    return@launch
+                }
+
+                if (fullName.isBlank()) {
+                    onResult(false, "Please enter your full name")
+                    return@launch
+                }
+                if (username.isBlank()) {
+                    onResult(false, "Please enter a username")
+                    return@launch
+                }
+                if (repository.usernameExists(username)) {
+                    onResult(false, "Username already exists")
+                    return@launch
+                }
+
+                if (repository.emailExists(email)) {
+                    onResult(false, "Email already exists")
+                    return@launch
+                }
+
+                val user = UserEntity(
+                    fullName = fullName,
+                    username = username,
+                    email = email,
+                    passwordHash = PasswordHasher.hash(password)
+                )
+
+                repository.insertUser(user)
+
+                onResult(true, "Account created successfully")
+
+            } catch (e: Exception) {
+                onResult(false, "Registration failed")
             }
-
-            if (repository.emailExists(email)) {
-                onResult(false, "Email already exists")
-                return@launch
-            }
-
-            val user = UserEntity(
-                fullName = fullName,
-                username = username,
-                email = email,
-                passwordHash = passwordHash
-            )
-
-            repository.insertUser(user)
-
-            onResult(true, "Account created successfully")
         }
     }
 
+    // Login User
     fun loginUser(
         emailOrUsername: String,
-        passwordHash: String,
+        password: String,
         rememberMe: Boolean,
         onResult: (UserEntity?) -> Unit
     ) {
         viewModelScope.launch {
+            try {
+                val identifier = emailOrUsername.trim()
 
-            val user = if (emailOrUsername.contains("@")) {
+                val user = if (identifier.contains("@")) {
+                    repository.getUserByEmail(identifier)
+                } else {
+                    repository.getUserByUsername(identifier)
+                }
 
-                repository.loginByEmail(
-                    email = emailOrUsername,
-                    passwordHash = passwordHash
-                )
+                if (user == null) {
+                    onResult(null)
+                    return@launch
+                }
 
-            } else {
+                if (!PasswordHasher.verify(password, user.passwordHash)) {
+                    onResult(null)
+                    return@launch
+                }
 
-                repository.loginByUsername(
-                    username = emailOrUsername,
-                    passwordHash = passwordHash
-                )
-            }
+                // Upgrade old SHA-256 hash after successful login
+                if (PasswordHasher.needsUpgrade(user.passwordHash)) {
+                    repository.updatePassword(
+                        userId = user.userId,
+                        passwordHash = PasswordHasher.hash(password)
+                    )
+                }
 
-            if (user != null) {
-                // Save logged-in user's ID
                 sessionManager.setUserId(user.userId)
-
-                // Save Remember Me preference
                 sessionManager.setRememberMe(rememberMe)
-            }
 
-            onResult(user)
+                onResult(user)
+
+            } catch (e: Exception) {
+                onResult(null)
+            }
         }
     }
 
-    // Get currently logged-in user
+    // Get Current User
     fun getCurrentUser(
         onResult: (UserEntity?) -> Unit
     ) {
         viewModelScope.launch {
-            val userId = sessionManager.getUserId()
+            try {
+                val userId = sessionManager.getUserId()
 
-            if (userId == -1L) {
+                if (userId <= 0L) {
+                    onResult(null)
+                    return@launch
+                }
+
+                val user = repository.getUserById(userId)
+                onResult(user)
+
+            } catch (e: Exception) {
                 onResult(null)
-                return@launch
             }
-
-            val user = repository.getUserById(userId)
-
-            onResult(user)
         }
     }
 
@@ -107,16 +155,21 @@ class UserViewModel @Inject constructor(
         onResult: (UserEntity?) -> Unit
     ) {
         viewModelScope.launch {
-            val user = repository.findUserByUsernameAndEmail(
-                username = username,
-                email = email
-            )
+            try {
+                val user = repository.findUserByUsernameAndEmail(
+                    username = username,
+                    email = email
+                )
 
-            onResult(user)
+                onResult(user)
+
+            } catch (e: Exception) {
+                onResult(null)
+            }
         }
     }
 
-    //Update profile
+    // Update Profile
     fun updateProfile(
         fullName: String,
         username: String,
@@ -139,7 +192,7 @@ class UserViewModel @Inject constructor(
             try {
                 val userId = sessionManager.getUserId()
 
-                if (userId == null) {
+                if (userId <= 0L) {
                     callback(false, "User session not found")
                     return@launch
                 }
@@ -173,9 +226,9 @@ class UserViewModel @Inject constructor(
         }
     }
 
-    // Change password
+    // Change Password
     fun changePassword(
-        currentPasswordHash: String,
+        currentPassword: String,
         newPassword: String,
         onResult: (Boolean, String) -> Unit
     ) {
@@ -183,8 +236,23 @@ class UserViewModel @Inject constructor(
             try {
                 val userId = sessionManager.getUserId()
 
-                if (userId == -1L) {
+                if (userId <= 0L) {
                     onResult(false, "User session not found")
+                    return@launch
+                }
+
+                if (newPassword.length < 8) {
+                    onResult(false, "New password must be at least 8 characters")
+                    return@launch
+                }
+
+                if (newPassword.any { it.isWhitespace() }) {
+                    onResult(false, "Password cannot contain spaces")
+                    return@launch
+                }
+
+                if (currentPassword == newPassword) {
+                    onResult(false, "New password must be different from current password")
                     return@launch
                 }
 
@@ -195,7 +263,11 @@ class UserViewModel @Inject constructor(
                     return@launch
                 }
 
-                if (user.passwordHash != currentPasswordHash) {
+                if (!PasswordHasher.verify(
+                        currentPassword,
+                        user.passwordHash
+                    )
+                ) {
                     onResult(false, "Current password is incorrect")
                     return@launch
                 }
@@ -213,8 +285,7 @@ class UserViewModel @Inject constructor(
         }
     }
 
-    // Reset password
-
+    // Reset Password
     fun resetPassword(
         userId: Long,
         newPassword: String,
@@ -235,6 +306,7 @@ class UserViewModel @Inject constructor(
                 )
 
                 onResult(true)
+
             } catch (e: Exception) {
                 onResult(false)
             }

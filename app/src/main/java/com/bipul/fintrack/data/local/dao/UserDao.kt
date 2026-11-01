@@ -1,3 +1,4 @@
+
 package com.bipul.fintrack.data.local.dao
 
 import androidx.room.Dao
@@ -5,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import com.bipul.fintrack.data.local.entity.UserEntity
+
 @Dao
 interface UserDao {
 
@@ -14,28 +16,27 @@ interface UserDao {
     @Update
     suspend fun updateUser(user: UserEntity): Int
 
+    // Get user by username
     @Query("""
         SELECT * FROM users
         WHERE username = :username
-        AND passwordHash = :passwordHash
         LIMIT 1
     """)
-    suspend fun loginByUsername(
-        username: String,
-        passwordHash: String
+    suspend fun getUserByUsername(
+        username: String
     ): UserEntity?
 
+    // Get user by email
     @Query("""
         SELECT * FROM users
         WHERE email = :email
-        AND passwordHash = :passwordHash
         LIMIT 1
     """)
-    suspend fun loginByEmail(
-        email: String,
-        passwordHash: String
+    suspend fun getUserByEmail(
+        email: String
     ): UserEntity?
 
+    // Check username availability
     @Query("""
         SELECT EXISTS(
             SELECT 1 FROM users
@@ -44,6 +45,7 @@ interface UserDao {
     """)
     suspend fun usernameExists(username: String): Boolean
 
+    // Check email availability
     @Query("""
         SELECT EXISTS(
             SELECT 1 FROM users
@@ -52,7 +54,7 @@ interface UserDao {
     """)
     suspend fun emailExists(email: String): Boolean
 
-    // Get user by user ID
+    // Get user by ID
     @Query("""
         SELECT * FROM users
         WHERE userId = :userId

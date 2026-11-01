@@ -30,7 +30,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.bipul.fintrack.navigation.AppRoutes
 import com.bipul.fintrack.screens.auth.UserViewModel
-import com.bipul.fintrack.util.security.PasswordHasher
 
 @Composable
 fun ChangePasswordScreen(
@@ -63,6 +62,7 @@ fun ChangePasswordScreen(
             color = colors.onBackground
         )
 
+        // Current Password
         OutlinedTextField(
             value = currentPassword,
             onValueChange = {
@@ -96,6 +96,7 @@ fun ChangePasswordScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        // New Password
         OutlinedTextField(
             value = newPassword,
             onValueChange = {
@@ -129,6 +130,7 @@ fun ChangePasswordScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        // Confirm Password
         OutlinedTextField(
             value = confirmPassword,
             onValueChange = {
@@ -162,6 +164,7 @@ fun ChangePasswordScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        // Error / Success Message
         if (message.isNotBlank()) {
             Text(
                 text = message,
@@ -172,6 +175,7 @@ fun ChangePasswordScreen(
 
         Spacer(modifier = Modifier.height(4.dp))
 
+        // Update Password
         Button(
             onClick = {
                 message = ""
@@ -189,6 +193,11 @@ fun ChangePasswordScreen(
                         isError = true
                     }
 
+                    newPassword.contains(" ") -> {
+                        message = "Password cannot contain spaces."
+                        isError = true
+                    }
+
                     newPassword != confirmPassword -> {
                         message = "New passwords do not match."
                         isError = true
@@ -203,10 +212,10 @@ fun ChangePasswordScreen(
                         isLoading = true
 
                         viewModel.changePassword(
-                            currentPasswordHash =
-                                PasswordHasher.hash(currentPassword),
+                            currentPassword = currentPassword,
                             newPassword = newPassword
                         ) { success, resultMessage ->
+
                             isLoading = false
                             isError = !success
                             message = resultMessage
@@ -239,6 +248,7 @@ fun ChangePasswordScreen(
             )
         }
 
+        // Cancel
         Button(
             onClick = {
                 navController.popBackStack()
