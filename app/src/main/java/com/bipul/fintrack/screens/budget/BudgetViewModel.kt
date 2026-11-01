@@ -1,3 +1,4 @@
+
 package com.bipul.fintrack.screens.budget
 
 import androidx.lifecycle.ViewModel
@@ -14,7 +15,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -39,7 +42,7 @@ class BudgetViewModel @Inject constructor(
     private val monthFormatter =
         DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 
-    // Selected month
+    // SELECTED MONTH
     private val _selectedMonth = MutableStateFlow(getCurrentMonth())
 
     val selectedMonth: StateFlow<String> =
@@ -49,31 +52,42 @@ class BudgetViewModel @Inject constructor(
         _selectedMonth.value = month
     }
 
-    // Budgets for selected month
+    // BUDGETS - SESSION AWARE
     val budgets: StateFlow<List<BudgetEntity>> =
-        selectedMonth
-            .flatMapLatest { month ->
-                val userId = currentUserId
+        combine(
+            selectedMonth,
+            sessionManager.userId
+        ) { month, userId ->
+            month to userId
+        }.flatMapLatest { (month, userId) ->
 
-                if (userId <= 0L) {
-                    kotlinx.coroutines.flow.flowOf(emptyList())
-                } else {
-                    repository.getBudgetsByMonth(
-                        month = month,
-                        userId = userId
-                    )
-                }
+            if (userId <= 0L) {
+                flowOf(emptyList())
+            } else {
+                repository.getBudgetsByMonth(
+                    month = month,
+                    userId = userId
+                )
             }
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = emptyList()
-            )
 
-    // Expenses for selected month
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    // CATEGORY EXPENSES - SESSION AWARE
     val categoryExpenses: StateFlow<Map<Long, Double>> =
-        selectedMonth
-            .flatMapLatest { month ->
+        combine(
+            selectedMonth,
+            sessionManager.userId
+        ) { month, userId ->
+            month to userId
+        }.flatMapLatest { (month, userId) ->
+
+            if (userId <= 0L) {
+                flowOf(emptyMap())
+            } else {
 
                 val yearMonth = YearMonth.parse(
                     month,
@@ -96,31 +110,32 @@ class BudgetViewModel @Inject constructor(
                 transactionRepository.getTransactionsBetween(
                     startDate = startDate,
                     endDate = endDate,
-                    userId = currentUserId
-                )
-            }
-            .map { transactions ->
-                transactions
-                    .filter {
-                        it.transactionType == "Expense" &&
-                                it.categoryId != null
-                    }
-                    .groupBy {
-                        it.categoryId!!
-                    }
-                    .mapValues { entry ->
-                        entry.value.sumOf {
-                            it.amount
-                        }
-                    }
-            }
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = emptyMap()
-            )
+                    userId = userId
+                ).map { transactions ->
 
-    // Add budget
+                    transactions
+                        .filter {
+                            it.transactionType == "Expense" &&
+                                    it.categoryId != null
+                        }
+                        .groupBy {
+                            it.categoryId!!
+                        }
+                        .mapValues { entry ->
+                            entry.value.sumOf {
+                                it.amount
+                            }
+                        }
+                }
+            }
+
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyMap()
+        )
+
+    // ADD BUDGET
     fun addBudget(
         categoryId: Long,
         amount: Double,
@@ -164,7 +179,7 @@ class BudgetViewModel @Inject constructor(
         }
     }
 
-    // Delete budget
+    // DELETE BUDGET
     fun deleteBudget(budget: BudgetEntity) {
         viewModelScope.launch {
             val userId = currentUserId
@@ -180,7 +195,7 @@ class BudgetViewModel @Inject constructor(
         }
     }
 
-    // Update budget
+    // UPDATE BUDGET
     fun updateBudget(budget: BudgetEntity) {
         viewModelScope.launch {
             val userId = currentUserId
@@ -196,13 +211,15 @@ class BudgetViewModel @Inject constructor(
         }
     }
 
-    // Convert category expense map into CategoryExpense list
+    // CATEGORY EXPENSE MAP TO LIST
     fun getCategoryExpenses(
         categoryNames: Map<Long, String>
     ): Flow<List<CategoryExpense>> {
 
         return categoryExpenses.map { expenses ->
+
             expenses.map { (categoryId, amount) ->
+
                 CategoryExpense(
                     categoryId = categoryId,
                     categoryName = categoryNames[categoryId]
@@ -213,6 +230,7 @@ class BudgetViewModel @Inject constructor(
         }
     }
 
+    // CURRENT MONTH
     private fun getCurrentMonth(): String {
         return LocalDate.now().format(monthFormatter)
     }
