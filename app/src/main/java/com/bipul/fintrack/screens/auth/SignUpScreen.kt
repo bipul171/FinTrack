@@ -30,6 +30,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.res.painterResource
@@ -57,6 +60,7 @@ fun SignUpScreen(
 ) {
 
     val viewModel: UserViewModel = hiltViewModel()
+    val isLoading by viewModel.isLoading.collectAsState()
 
     var fullName by remember {
         mutableStateOf("")
@@ -92,18 +96,21 @@ fun SignUpScreen(
 
     val colorScheme = MaterialTheme.colorScheme
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .imePadding()
-            .padding(
-                horizontal = 20.dp,
-                vertical = 24.dp
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Box(
+        modifier = Modifier.fillMaxSize()
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colorScheme.background)
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(
+                    horizontal = 20.dp,
+                    vertical = 24.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
 
         Spacer(
             modifier = Modifier.height(12.dp)
@@ -594,6 +601,7 @@ fun SignUpScreen(
                             }
                         }
                     },
+                    enabled = !isLoading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
@@ -603,7 +611,6 @@ fun SignUpScreen(
                         contentColor = colorScheme.onPrimary
                     )
                 ) {
-
                     Text(
                         text = "Create Account",
                         fontSize = 16.sp,
@@ -652,4 +659,10 @@ fun SignUpScreen(
             modifier = Modifier.height(12.dp)
         )
     }
+
+    AuthLoadingOverlay(
+        isVisible = isLoading,
+        message = "Creating your account..."
+    )
+}
 }

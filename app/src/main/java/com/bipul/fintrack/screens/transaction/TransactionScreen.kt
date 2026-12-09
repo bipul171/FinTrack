@@ -2,6 +2,11 @@
 package com.bipul.fintrack.screens.transaction
 
 import androidx.compose.foundation.background
+import com.bipul.fintrack.ui.theme.incomeColor
+import com.bipul.fintrack.ui.theme.incomeContainer
+import com.bipul.fintrack.ui.theme.expenseColor
+import com.bipul.fintrack.ui.theme.expenseContainer
+import com.bipul.fintrack.ui.theme.isDark
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,9 +44,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
+import com.bipul.fintrack.navigation.AppBottomBar
+import com.bipul.fintrack.navigation.AppRoutes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -59,7 +67,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.bipul.fintrack.data.local.entity.CategoryEntity
 import com.bipul.fintrack.data.local.entity.TransactionEntity
-import com.bipul.fintrack.navigation.AppRoutes
 import com.bipul.fintrack.screens.category.CategoryViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -97,17 +104,26 @@ fun TransactionScreen(
         it.categoryId
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    Scaffold(
+        bottomBar = {
+            AppBottomBar(
+                navController = navHostController,
+                currentRoute = AppRoutes.Transaction.route
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
 
         item {
             Spacer(Modifier.height(8.dp))
-            TransactionHeader(isDark)
+            TransactionHeader()
         }
 
         item {
@@ -139,8 +155,7 @@ fun TransactionScreen(
 
         item {
             TransactionSummaryCard(
-                transactions = currentMonthTransactions,
-                isDark = isDark
+                transactions = currentMonthTransactions
             )
         }
 
@@ -173,6 +188,7 @@ fun TransactionScreen(
             Spacer(Modifier.height(8.dp))
         }
     }
+}
 
     transactionToDelete?.let { transaction ->
 
@@ -235,13 +251,7 @@ fun TransactionFilterSection(
         mutableStateOf(false)
     }
 
-    val isDark = isSystemInDarkTheme()
-
-    val titleColor = if (isDark) {
-        Color(0xFFE7EDE7)
-    } else {
-        Color(0xFF191D19)
-    }
+    val titleColor = MaterialTheme.colorScheme.onBackground
 
     val dateRangeState = rememberDateRangePickerState()
 
@@ -410,9 +420,7 @@ fun TransactionFilterSection(
 }
 
 @Composable
-fun TransactionHeader(
-    isDark: Boolean
-) {
+fun TransactionHeader() {
     Column(
         modifier = Modifier.fillMaxWidth()
             .padding(top = 20.dp)
@@ -421,11 +429,7 @@ fun TransactionHeader(
             text = "Transactions",
             fontSize = 30.sp,
             fontWeight = FontWeight.Bold,
-            color = if (isDark) {
-                Color(0xFFF1F5F9)
-            } else {
-                Color(0xFF172554)
-            }
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Spacer(Modifier.height(5.dp))
@@ -434,19 +438,14 @@ fun TransactionHeader(
             text = "Track your income and expenses",
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
-            color = if (isDark) {
-                Color(0xFFCBD5E1)
-            } else {
-                Color(0xFF64748B)
-            }
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
 @Composable
 fun TransactionSummaryCard(
-    transactions: List<TransactionEntity>,
-    isDark: Boolean
+    transactions: List<TransactionEntity>
 ) {
     val totalIncome = transactions
         .filter {
@@ -462,17 +461,8 @@ fun TransactionSummaryCard(
 
     val balance = totalIncome - totalExpense
 
-    val incomeColor = if (isDark) {
-        Color(0xFF4ADE80)
-    } else {
-        Color(0xFF16A34A)
-    }
-
-    val expenseColor = if (isDark) {
-        Color(0xFFF87171)
-    } else {
-        Color(0xFFDC2626)
-    }
+    val incomeColor = MaterialTheme.colorScheme.incomeColor
+    val expenseColor = MaterialTheme.colorScheme.expenseColor
 
     val balanceColor = if (balance >= 0) {
         incomeColor
@@ -635,17 +625,8 @@ fun TransactionCard(
         ignoreCase = true
     )
 
-    val accentColor = if (isIncome) {
-        if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)
-    } else {
-        if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
-    }
-
-    val iconBackground = if (isIncome) {
-        if (isDark) Color(0xFF14532D) else Color(0xFFDCFCE7)
-    } else {
-        if (isDark) Color(0xFF7F1D1D) else Color(0xFFFEE2E2)
-    }
+    val accentColor = if (isIncome) MaterialTheme.colorScheme.incomeColor else MaterialTheme.colorScheme.expenseColor
+    val iconBackground = if (isIncome) MaterialTheme.colorScheme.incomeContainer else MaterialTheme.colorScheme.expenseContainer
 
     val icon = if (isIncome) {
         Icons.Default.ArrowDownward
@@ -653,10 +634,9 @@ fun TransactionCard(
         Icons.Default.ArrowUpward
     }
 
-    val dateText = SimpleDateFormat(
-        "dd MMM yyyy, hh:mm a",
-        Locale.getDefault()
-    ).format(Date(transaction.date))
+    val dateText = remember(transaction.date) {
+        SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(Date(transaction.date))
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),

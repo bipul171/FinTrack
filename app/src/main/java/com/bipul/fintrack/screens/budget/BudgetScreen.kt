@@ -36,8 +36,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.bipul.fintrack.navigation.AppBottomBar
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -144,18 +146,27 @@ fun BudgetScreen(
             0f
         }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                MaterialTheme.colorScheme.background
+    Scaffold(
+        bottomBar = {
+            AppBottomBar(
+                navController = navController,
+                currentRoute = AppRoutes.Budget.route
             )
-            .padding(
-                horizontal = 18.dp,
-                vertical = 18.dp
-            ),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    MaterialTheme.colorScheme.background
+                )
+                .padding(innerPadding)
+                .padding(
+                    horizontal = 18.dp,
+                    vertical = 18.dp
+                ),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
 
         // ==========================================
         // HEADER
@@ -165,6 +176,7 @@ fun BudgetScreen(
 
             Column(
                 modifier = Modifier.fillMaxWidth()
+                    .padding(top = 8.dp)
             ) {
 
                 Text(
@@ -410,6 +422,7 @@ fun BudgetScreen(
                 modifier = Modifier.height(8.dp)
             )
         }
+    }
     }
 
     // Custom month and year picker

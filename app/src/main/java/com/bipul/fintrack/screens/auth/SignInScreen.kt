@@ -31,6 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +51,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.bipul.fintrack.R
 import com.bipul.fintrack.navigation.AppRoutes
 import com.bipul.fintrack.util.security.PasswordHasher
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.res.painterResource
@@ -59,6 +62,7 @@ fun SignInScreen(
 ) {
 
     val viewModel: UserViewModel = hiltViewModel()
+    val isLoading by viewModel.isLoading.collectAsState()
 
     var emailOrUsername by remember {
         mutableStateOf("")
@@ -82,18 +86,21 @@ fun SignInScreen(
 
     val colorScheme = MaterialTheme.colorScheme
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .imePadding()
-            .padding(
-                horizontal = 20.dp,
-                vertical = 24.dp
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Box(
+        modifier = Modifier.fillMaxSize()
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colorScheme.background)
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(
+                    horizontal = 20.dp,
+                    vertical = 24.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
 
         // ==========================================
         // LOGO
@@ -215,6 +222,16 @@ fun SignInScreen(
                         unfocusedLeadingIconColor =
                             colorScheme.onSurfaceVariant
                     )
+                )
+
+                Spacer(
+                    modifier = Modifier.height(4.dp)
+                )
+
+                Text(
+                    text = "New device? Sign in using your registered email address.",
+                    fontSize = 12.sp,
+                    color = colorScheme.onSurfaceVariant
                 )
 
                 Spacer(
@@ -410,7 +427,7 @@ fun SignInScreen(
                             emailOrUsername = emailOrUsername.trim(),
                             password = password,
                             rememberMe = rememberMe
-                        ) { user ->
+                        ) { user, msg ->
                             if (user != null) {
                                 Log.d(
                                     "FinTrackNav",
@@ -424,11 +441,12 @@ fun SignInScreen(
                                     launchSingleTop = true
                                 }
                             } else {
-                                errorMessage = "Invalid username/email or password."
+                                errorMessage = msg
                             }
                         }
 
                     },
+                    enabled = !isLoading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
@@ -438,7 +456,6 @@ fun SignInScreen(
                         contentColor = colorScheme.onPrimary
                     )
                 ) {
-
                     Text(
                         text = "Sign In",
                         fontSize = 16.sp,
@@ -487,4 +504,10 @@ fun SignInScreen(
             modifier = Modifier.height(16.dp)
         )
     }
+
+    AuthLoadingOverlay(
+        isVisible = isLoading,
+        message = "Signing in..."
+    )
+}
 }

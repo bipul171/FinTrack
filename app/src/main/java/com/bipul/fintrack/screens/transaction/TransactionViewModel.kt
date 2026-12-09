@@ -1,11 +1,19 @@
 package com.bipul.fintrack.screens.transaction
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.bipul.fintrack.data.local.dao.BudgetDao
+import com.bipul.fintrack.data.local.dao.CategoryDao
 import com.bipul.fintrack.data.local.entity.TransactionEntity
+import com.bipul.fintrack.data.local.preferences.SettingsDataStore
 import com.bipul.fintrack.data.local.session.SessionManager
+import com.bipul.fintrack.data.repository.FirebaseAuthRepository
 import com.bipul.fintrack.data.repository.TransactionRepository
+import com.bipul.fintrack.data.sync.SyncWorker
+import com.bipul.fintrack.util.notification.NotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,12 +21,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 
 /** Financial totals displayed on the Home dashboard. */
@@ -36,8 +47,21 @@ data class FinancialSummary(
 @HiltViewModel
 class TransactionViewModel @Inject constructor(
     private val repository: TransactionRepository,
-    private val sessionManager: SessionManager
+    private val budgetDao: BudgetDao,
+    private val categoryDao: CategoryDao,
+    private val sessionManager: SessionManager,
+    private val settingsDataStore: SettingsDataStore,
+    private val firebaseAuthRepository: FirebaseAuthRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
+
+    private fun triggerSync() {
+        firebaseAuthRepository.currentFirebaseUid?.let { uid ->
+            if (uid.isNotBlank()) {
+                SyncWorker.scheduleSync(appContext, uid)
+            }
+        }
+    }
 
     private val currentUserId: Long
         get() = sessionManager.getUserId()
@@ -221,7 +245,77 @@ class TransactionViewModel @Inject constructor(
                 userId = activeUserId
             )
             repository.insertTransaction(transaction)
+            triggerSync()
+
+            if (transactionType.equals("Expense", ignoreCase = true) && categoryId != null) {
+                checkAndTriggerBudgetAlert(activeUserId, categoryId)
+            }
         }
+    }
+
+    private suspend fun checkAndTriggerBudgetAlert(userId: Long, categoryId: Long) {
+        try {
+            // Check if user has enabled notifications in SettingsDataStore
+            val notificationsEnabled = settingsDataStore.notificationsEnabled.first()
+            if (!notificationsEnabled) return
+
+            val currentMonthStr = LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH))
+            val budget = budgetDao.getBudgetByCategoryAndMonth(categoryId, currentMonthStr, userId) ?: return
+
+            if (budget.amount <= 0.0) return
+
+            val startOfMonth = getStartOfCurrentMonth()
+            val startOfNextMonth = getStartOfNextMonth()
+
+            val currentCategoryExpense = repository.getCategoryExpenseSumBetween(
+                categoryId = categoryId,
+                startDate = startOfMonth,
+                endDate = startOfNextMonth,
+                userId = userId
+            )
+
+            val ratio = currentCategoryExpense / budget.amount
+
+            if (ratio >= 1.0) {
+                if (!budget.is100PercentAlertSent) {
+                    val category = categoryDao.getCategoryById(categoryId)
+                    val categoryName = category?.name ?: "Category"
+                    NotificationHelper.showBudgetAlert(
+                        context = appContext,
+                        categoryName = categoryName,
+                        spentAmount = currentCategoryExpense,
+                        budgetAmount = budget.amount,
+                        is100Percent = true
+                    )
+                    budgetDao.update100PercentAlertSent(budget.budgetId, true)
+                    if (!budget.is80PercentAlertSent) {
+                        budgetDao.update80PercentAlertSent(budget.budgetId, true)
+                    }
+                }
+            } else if (ratio >= 0.80) {
+                if (!budget.is80PercentAlertSent) {
+                    val category = categoryDao.getCategoryById(categoryId)
+                    val categoryName = category?.name ?: "Category"
+                    NotificationHelper.showBudgetAlert(
+                        context = appContext,
+                        categoryName = categoryName,
+                        spentAmount = currentCategoryExpense,
+                        budgetAmount = budget.amount,
+                        is100Percent = false
+                    )
+                    budgetDao.update80PercentAlertSent(budget.budgetId, true)
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    // EXPORT ALL TRANSACTIONS
+    suspend fun getAllTransactionsForExport(): List<com.bipul.fintrack.data.model.TransactionExportItem> {
+        val activeUserId = currentUserId
+        if (activeUserId <= 0L) return emptyList()
+        return repository.getTransactionsForExport(activeUserId)
     }
 
     // UPDATE TRANSACTION
@@ -235,6 +329,7 @@ class TransactionViewModel @Inject constructor(
                 transaction = transaction,
                 userId = activeUserId
             )
+            triggerSync()
         }
     }
 
@@ -249,6 +344,20 @@ class TransactionViewModel @Inject constructor(
                 transaction = transaction,
                 userId = activeUserId
             )
+            triggerSync()
+        }
+    }
+
+    // RE-QUEUE TRANSACTIONS FOR RECOVERY SYNC
+    fun requeueTransactionsForSync(onComplete: (Int) -> Unit) {
+        viewModelScope.launch {
+            val activeUserId = currentUserId
+            if (activeUserId <= 0L) {
+                onComplete(0)
+                return@launch
+            }
+            val count = repository.requeueTransactionsForSync(activeUserId)
+            onComplete(count)
         }
     }
 

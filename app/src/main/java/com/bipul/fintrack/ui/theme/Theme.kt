@@ -3,6 +3,7 @@ package com.bipul.fintrack.ui.theme
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -11,10 +12,30 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+
+// =====================================
+// SEMANTIC COLOR EXTENSIONS
+// =====================================
+
+val ColorScheme.isDark: Boolean
+    get() = background.luminance() < 0.5f
+
+val ColorScheme.incomeColor: Color
+    get() = if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)
+
+val ColorScheme.incomeContainer: Color
+    get() = if (isDark) Color(0xFF14532D) else Color(0xFFDCFCE7)
+
+val ColorScheme.expenseColor: Color
+    get() = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+
+val ColorScheme.expenseContainer: Color
+    get() = if (isDark) Color(0xFF7F1D1D) else Color(0xFFFEE2E2)
 
 // =====================================
 // DARK THEME
