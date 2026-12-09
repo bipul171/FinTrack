@@ -17,7 +17,9 @@ interface BudgetDao {
         UPDATE budgets
         SET categoryId = :categoryId,
             amount = :amount,
-            month = :month
+            month = :month,
+            syncStatus = 'PENDING',
+            updatedAt = :updateTime
         WHERE budgetId = :budgetId
         AND userId = :userId
     """)
@@ -26,7 +28,32 @@ interface BudgetDao {
         userId: Long,
         categoryId: Long,
         amount: Double,
-        month: String
+        month: String,
+        updateTime: Long = System.currentTimeMillis()
+    )
+
+    @Query("""
+        UPDATE budgets
+        SET is80PercentAlertSent = :sent,
+            updatedAt = :updateTime
+        WHERE budgetId = :budgetId
+    """)
+    suspend fun update80PercentAlertSent(
+        budgetId: Long,
+        sent: Boolean,
+        updateTime: Long = System.currentTimeMillis()
+    )
+
+    @Query("""
+        UPDATE budgets
+        SET is100PercentAlertSent = :sent,
+            updatedAt = :updateTime
+        WHERE budgetId = :budgetId
+    """)
+    suspend fun update100PercentAlertSent(
+        budgetId: Long,
+        sent: Boolean,
+        updateTime: Long = System.currentTimeMillis()
     )
 
     @Query("""
@@ -42,6 +69,7 @@ interface BudgetDao {
     @Query("""
         SELECT * FROM budgets
         WHERE userId = :userId
+        AND isDeleted = 0
         ORDER BY budgetId DESC
     """)
     fun getAllBudgets(userId: Long): Flow<List<BudgetEntity>>
@@ -50,6 +78,7 @@ interface BudgetDao {
         SELECT * FROM budgets
         WHERE month = :month
         AND userId = :userId
+        AND isDeleted = 0
         ORDER BY budgetId DESC
     """)
     fun getBudgetsByMonth(
@@ -61,6 +90,7 @@ interface BudgetDao {
         SELECT * FROM budgets
         WHERE categoryId = :categoryId
         AND userId = :userId
+        AND isDeleted = 0
     """)
     fun getBudgetsByCategory(
         categoryId: Long,
@@ -74,6 +104,7 @@ interface BudgetDao {
             WHERE categoryId = :categoryId
             AND month = :month
             AND userId = :userId
+            AND isDeleted = 0
         )
     """)
     suspend fun existsBudget(
@@ -81,4 +112,47 @@ interface BudgetDao {
         month: String,
         userId: Long
     ): Boolean
+
+    @Query("""
+        SELECT * FROM budgets
+        WHERE categoryId = :categoryId
+        AND month = :month
+        AND userId = :userId
+        AND isDeleted = 0
+        LIMIT 1
+    """)
+    suspend fun getBudgetByCategoryAndMonth(
+        categoryId: Long,
+        month: String,
+        userId: Long
+    ): BudgetEntity?
+
+    @Query("SELECT * FROM budgets WHERE userId = :userId AND isDeleted = 0 ORDER BY budgetId DESC")
+    suspend fun getAllBudgetsOnce(userId: Long): List<BudgetEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBudgets(budgets: List<BudgetEntity>)
+
+    @Query("DELETE FROM budgets WHERE userId = :userId")
+    suspend fun clearUserBudgets(userId: Long)
+
+    // Cloud Synchronization Queries
+    @Query("""
+        SELECT * FROM budgets
+        WHERE userId = :userId
+        AND (syncStatus = 'PENDING' OR firestoreId = '' OR firestoreId IS NULL)
+    """)
+    suspend fun getPendingBudgets(userId: Long): List<BudgetEntity>
+
+    @Query("UPDATE budgets SET syncStatus = 'SYNCED', firestoreId = :firestoreId, updatedAt = :syncTime WHERE budgetId = :budgetId")
+    suspend fun markBudgetSynced(budgetId: Long, firestoreId: String, syncTime: Long)
+
+    @Query("UPDATE budgets SET isDeleted = 1, syncStatus = 'PENDING', updatedAt = :updateTime WHERE budgetId = :budgetId AND userId = :userId")
+    suspend fun softDeleteBudget(budgetId: Long, userId: Long, updateTime: Long)
+
+    @Query("SELECT * FROM budgets WHERE firestoreId = :firestoreId LIMIT 1")
+    suspend fun getBudgetByFirestoreId(firestoreId: String): BudgetEntity?
+
+    @Query("UPDATE budgets SET firestoreId = :firestoreId WHERE budgetId = :budgetId AND (firestoreId = '' OR firestoreId IS NULL)")
+    suspend fun updateFirestoreIdIfBlank(budgetId: Long, firestoreId: String): Int
 }

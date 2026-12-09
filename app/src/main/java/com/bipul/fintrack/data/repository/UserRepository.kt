@@ -46,4 +46,17 @@ class UserRepository @Inject constructor(
 
     suspend fun updateUser(user: UserEntity): Int =
         userDao.updateUser(user)
+
+    suspend fun getUserByFirebaseUid(firebaseUid: String): UserEntity? =
+        userDao.getUserByFirebaseUid(firebaseUid)
+
+    suspend fun updateFirebaseUid(userId: Long, firebaseUid: String): Int =
+        userDao.updateFirebaseUid(userId, firebaseUid)
+
+    suspend fun updateProfilePhoto(
+        userId: Long,
+        path: String?,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Int =
+        userDao.updateProfilePhoto(userId, path, updatedAt)
 }

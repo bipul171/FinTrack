@@ -77,7 +77,7 @@ class BudgetRepository(
         budgetDao.insertBudget(budget)
     }
 
-    // DELETE BUDGET
+    // DELETE BUDGET (SOFT DELETE TOMBSTONE)
     suspend fun deleteBudget(
         budgetId: Long,
         userId: Long
@@ -86,9 +86,10 @@ class BudgetRepository(
             throw SecurityException("Unauthorized budget deletion")
         }
 
-        budgetDao.deleteBudget(
+        budgetDao.softDeleteBudget(
             budgetId = budgetId,
-            userId = userId
+            userId = userId,
+            updateTime = System.currentTimeMillis()
         )
     }
 

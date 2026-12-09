@@ -1,9 +1,15 @@
 package com.bipul.fintrack.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "users")
+@Entity(
+    tableName = "users",
+    indices = [
+        Index(value = ["firebaseUid"], unique = true)
+    ]
+)
 data class UserEntity(
 
     @PrimaryKey(autoGenerate = true)
@@ -17,5 +23,12 @@ data class UserEntity(
 
     val passwordHash: String,
 
-    val biometricEnabled: Boolean = false
+    val biometricEnabled: Boolean = false,
+
+    val firebaseUid: String? = null,
+
+    val profileImagePath: String? = null,
+
+    // Cloud Synchronization Timestamp
+    val updatedAt: Long = System.currentTimeMillis()
 )

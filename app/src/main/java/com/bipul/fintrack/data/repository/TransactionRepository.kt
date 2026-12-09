@@ -15,6 +15,15 @@ class TransactionRepository(
         return userId > 0L && userId == sessionManager.getUserId()
     }
 
+    // RE-QUEUE TRANSACTIONS FOR RECOVERY SYNC
+    suspend fun requeueTransactionsForSync(userId: Long): Int {
+        val activeUserId = sessionManager.getUserId()
+        if (userId <= 0L || userId != activeUserId) {
+            throw SecurityException("Unauthorized transaction recovery sync")
+        }
+        return transactionDao.requeueUserTransactionsForSync(activeUserId)
+    }
+
     // INSERT TRANSACTION
     suspend fun insertTransaction(transaction: TransactionEntity) {
         validateTransaction(transaction)
@@ -48,7 +57,7 @@ class TransactionRepository(
         )
     }
 
-    // DELETE TRANSACTION
+    // DELETE TRANSACTION (SOFT DELETE TOMBSTONE)
     suspend fun deleteTransaction(
         transaction: TransactionEntity,
         userId: Long
@@ -57,9 +66,10 @@ class TransactionRepository(
             throw SecurityException("Unauthorized transaction deletion")
         }
 
-        transactionDao.deleteTransaction(
+        transactionDao.softDeleteTransaction(
             transactionId = transaction.transactionId,
-            userId = userId
+            userId = userId,
+            updateTime = System.currentTimeMillis()
         )
     }
 
@@ -109,6 +119,24 @@ class TransactionRepository(
         }
     }
 
+    suspend fun getCategoryExpenseSumBetween(
+        categoryId: Long,
+        startDate: Long,
+        endDate: Long,
+        userId: Long
+    ): Double {
+        return if (isValidUser(userId)) {
+            transactionDao.getCategoryExpenseSumBetween(
+                categoryId = categoryId,
+                startDate = startDate,
+                endDate = endDate,
+                userId = userId
+            )
+        } else {
+            0.0
+        }
+    }
+
     // SEARCH AND FILTER
     fun filterTransactions(
         searchQuery: String,
@@ -130,6 +158,14 @@ class TransactionRepository(
             )
         } else {
             flowOf(emptyList())
+        }
+    }
+
+    suspend fun getTransactionsForExport(userId: Long): List<com.bipul.fintrack.data.model.TransactionExportItem> {
+        return if (isValidUser(userId)) {
+            transactionDao.getTransactionsForExport(userId)
+        } else {
+            emptyList()
         }
     }
 
