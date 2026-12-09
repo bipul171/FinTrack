@@ -21,3 +21,27 @@ local.properties
 # Local generated files
 /.artifacts/
 /Fintrack_Image
+# Local Room Database
+/fintrack_database
+/fintrack_database-shm
+/fintrack_database-wal
+# FinTrack Local Database Backups
+fintrack_backup.db
+fintrack_backup.db-wal
+fintrack_backup.db-shm
+
+fintrack_final.db
+fintrack_final.db-wal
+fintrack_final.db-shm
+# FinTrack Database Backups
+fintrack_backup.db*
+fintrack_final.db*
+
+# Release Signing Keys & Properties
+keystore.properties
+*.jks
+*.keystore
+*.ks
+.idea/markdown.xml
+.idea/planningMode.xml
+app/release/

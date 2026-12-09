@@ -15,7 +15,11 @@ sealed class AppRoutes(val route: String) {
 
     object Profile : AppRoutes("profile")
 
+    object EditProfile : AppRoutes("edit_profile")
+
     object Transaction : AppRoutes(route = "Transaction")
+
+    object Analytics : AppRoutes(route = "Analytics")
 
     object Budget : AppRoutes(route = "Budget")
 
@@ -24,4 +28,9 @@ sealed class AppRoutes(val route: String) {
     object AddBudget : AppRoutes(route = "add_budget")
 
     data object ForgotPassword : AppRoutes(route = "forgot_password")
+
+    object Settings : AppRoutes("settings")
+
+    object BiometricLock : AppRoutes("biometric_lock")
+    object ChangePassword : AppRoutes("change_password")
 }

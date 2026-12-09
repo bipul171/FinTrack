@@ -1,8 +1,10 @@
+
 package com.bipul.fintrack.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import com.bipul.fintrack.data.local.entity.UserEntity
 
 @Dao
@@ -11,28 +13,30 @@ interface UserDao {
     @Insert
     suspend fun insertUser(user: UserEntity): Long
 
+    @Update
+    suspend fun updateUser(user: UserEntity): Int
+
+    // Get user by username
     @Query("""
         SELECT * FROM users
         WHERE username = :username
-        AND passwordHash = :passwordHash
         LIMIT 1
     """)
-    suspend fun loginByUsername(
-        username: String,
-        passwordHash: String
+    suspend fun getUserByUsername(
+        username: String
     ): UserEntity?
 
+    // Get user by email
     @Query("""
         SELECT * FROM users
         WHERE email = :email
-        AND passwordHash = :passwordHash
         LIMIT 1
     """)
-    suspend fun loginByEmail(
-        email: String,
-        passwordHash: String
+    suspend fun getUserByEmail(
+        email: String
     ): UserEntity?
 
+    // Check username availability
     @Query("""
         SELECT EXISTS(
             SELECT 1 FROM users
@@ -41,6 +45,7 @@ interface UserDao {
     """)
     suspend fun usernameExists(username: String): Boolean
 
+    // Check email availability
     @Query("""
         SELECT EXISTS(
             SELECT 1 FROM users
@@ -48,6 +53,14 @@ interface UserDao {
         )
     """)
     suspend fun emailExists(email: String): Boolean
+
+    // Get user by ID
+    @Query("""
+        SELECT * FROM users
+        WHERE userId = :userId
+        LIMIT 1
+    """)
+    suspend fun getUserById(userId: Long): UserEntity?
 
     // Verify username and email belong to the same account
     @Query("""
@@ -71,4 +84,38 @@ interface UserDao {
         userId: Long,
         passwordHash: String
     )
+
+    // Get user by Firebase UID
+    @Query("""
+        SELECT * FROM users
+        WHERE firebaseUid = :firebaseUid
+        LIMIT 1
+    """)
+    suspend fun getUserByFirebaseUid(
+        firebaseUid: String
+    ): UserEntity?
+
+    // Update Firebase UID
+    @Query("""
+        UPDATE users
+        SET firebaseUid = :firebaseUid
+        WHERE userId = :userId
+    """)
+    suspend fun updateFirebaseUid(
+        userId: Long,
+        firebaseUid: String
+    ): Int
+
+    // Update profile photo path
+    @Query("""
+        UPDATE users
+        SET profileImagePath = :path,
+            updatedAt = :updatedAt
+        WHERE userId = :userId
+    """)
+    suspend fun updateProfilePhoto(
+        userId: Long,
+        path: String?,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Int
 }

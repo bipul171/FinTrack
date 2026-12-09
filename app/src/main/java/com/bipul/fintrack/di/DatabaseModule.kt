@@ -7,6 +7,13 @@ import com.bipul.fintrack.data.local.dao.CategoryDao
 import com.bipul.fintrack.data.local.dao.TransactionDao
 import com.bipul.fintrack.data.local.dao.UserDao
 import com.bipul.fintrack.data.local.database.FinTrackDatabase
+import com.bipul.fintrack.data.local.database.MIGRATION_4_5
+import com.bipul.fintrack.data.local.database.MIGRATION_5_6
+import com.bipul.fintrack.data.local.database.MIGRATION_6_7
+import com.bipul.fintrack.data.local.database.MIGRATION_7_8
+import com.bipul.fintrack.data.local.database.MIGRATION_8_9
+import com.bipul.fintrack.data.local.database.MIGRATION_9_10
+import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.data.repository.BudgetRepository
 import com.bipul.fintrack.data.repository.CategoryRepository
 import com.bipul.fintrack.data.repository.TransactionRepository
@@ -22,6 +29,7 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    // DATABASE
     @Provides
     @Singleton
     fun provideFinTrackDatabase(
@@ -32,10 +40,18 @@ object DatabaseModule {
             FinTrackDatabase::class.java,
             "fintrack_database"
         )
-            .fallbackToDestructiveMigration()
+            .addMigrations(
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+                MIGRATION_6_7,
+                MIGRATION_7_8,
+                MIGRATION_8_9,
+                MIGRATION_9_10
+            )
             .build()
     }
 
+    // TRANSACTION DAO
     @Provides
     fun provideTransactionDao(
         database: FinTrackDatabase
@@ -43,6 +59,7 @@ object DatabaseModule {
         return database.transactionDao()
     }
 
+    // CATEGORY DAO
     @Provides
     fun provideCategoryDao(
         database: FinTrackDatabase
@@ -50,6 +67,7 @@ object DatabaseModule {
         return database.categoryDao()
     }
 
+    // BUDGET DAO
     @Provides
     fun provideBudgetDao(
         database: FinTrackDatabase
@@ -57,6 +75,7 @@ object DatabaseModule {
         return database.budgetDao()
     }
 
+    // USER DAO
     @Provides
     fun provideUserDao(
         database: FinTrackDatabase
@@ -64,13 +83,33 @@ object DatabaseModule {
         return database.userDao()
     }
 
+    // TRANSACTION REPOSITORY
     @Provides
+    @Singleton
     fun provideTransactionRepository(
-        transactionDao: TransactionDao
+        transactionDao: TransactionDao,
+        sessionManager: SessionManager
     ): TransactionRepository {
-        return TransactionRepository(transactionDao)
+        return TransactionRepository(
+            transactionDao,
+            sessionManager
+        )
     }
 
+    // BUDGET REPOSITORY
+    @Provides
+    @Singleton
+    fun provideBudgetRepository(
+        budgetDao: BudgetDao,
+        sessionManager: SessionManager
+    ): BudgetRepository {
+        return BudgetRepository(
+            budgetDao,
+            sessionManager
+        )
+    }
+
+    // CATEGORY REPOSITORY
     @Provides
     fun provideCategoryRepository(
         categoryDao: CategoryDao
@@ -78,13 +117,7 @@ object DatabaseModule {
         return CategoryRepository(categoryDao)
     }
 
-    @Provides
-    fun provideBudgetRepository(
-        budgetDao: BudgetDao
-    ): BudgetRepository {
-        return BudgetRepository(budgetDao)
-    }
-
+    // USER REPOSITORY
     @Provides
     fun provideUserRepository(
         userDao: UserDao

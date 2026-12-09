@@ -19,12 +19,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,17 +34,15 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.bipul.fintrack.R
 import com.bipul.fintrack.navigation.AppRoutes
-import com.bipul.fintrack.ui.theme.FinTrackPrimary
-
 
 @Composable
 fun WelcomeScreenThree(navController: NavHostController) {
 
+    val colors = MaterialTheme.colorScheme
 
     Scaffold(
-        containerColor = Color.Black,
+        containerColor = colors.background,
     ) { innerPadding ->
-
 
         Column(
             modifier = Modifier
@@ -53,10 +52,9 @@ fun WelcomeScreenThree(navController: NavHostController) {
 
         ) {
 
-
             LinearProgressIndicator(
-                color = Color(0xFF5865F2),
-                trackColor = Color(0xFF2C2C2C),
+                color = colors.primary,
+                trackColor = colors.surfaceVariant,
                 progress = { 1f },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -70,30 +68,25 @@ fun WelcomeScreenThree(navController: NavHostController) {
                     .fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
-
             ) {
                 IconButton(
                     onClick = {
                         if (navController.previousBackStackEntry != null) {
                             navController.popBackStack()
                         }
-                    },
-                    modifier = Modifier
-
+                    }
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = Color.White
+                        tint = colors.onBackground
                     )
                 }
             }
 
-
             Spacer(Modifier.size(size = 40.dp))
 
             Image(
-
                 painter = painterResource(id = R.drawable.onboarding_wallet_3),
                 contentDescription = "Wallet",
                 modifier = Modifier
@@ -105,8 +98,8 @@ fun WelcomeScreenThree(navController: NavHostController) {
 
             Text(
                 text = "Adding Payments Made Effortless",
-                color = Color.White,
-                fontSize = 36.sp,
+                color = colors.onBackground,
+                fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
                 lineHeight = 40.sp,
@@ -117,7 +110,7 @@ fun WelcomeScreenThree(navController: NavHostController) {
 
             Text(
                 text = "Effortlessly manage your income and expenses for a stress-free financial future",
-                color = Color(0xFF9E9E9E),
+                color = colors.onSurfaceVariant,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Normal,
                 textAlign = TextAlign.Center,
@@ -134,54 +127,40 @@ fun WelcomeScreenThree(navController: NavHostController) {
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(bottom = 0.dp),
+                    .height(56.dp),
                 shape = RoundedCornerShape(50.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = FinTrackPrimary,
-                    contentColor = Color.White
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
                 )
             ) {
                 Text(
-                    text = "Join One",
+                    text = "Create Account",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
-            Spacer(Modifier.size(size = 24.dp))
+            Spacer(Modifier.size(size = 16.dp))
 
-            Button(
+            OutlinedButton(
                 onClick = {
                     navController.navigate(AppRoutes.SignIn.route)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(bottom = 0.dp),
-                shape = RoundedCornerShape(50.dp),
-                colors = ButtonDefaults.buttonColors(
-                    contentColor = Color.White,
-                    containerColor = Color.Black,
-                    disabledContentColor = Color.Gray,
-                    disabledContainerColor = Color.Gray
-                )
+                    .height(56.dp),
+                shape = RoundedCornerShape(50.dp)
             ) {
                 Text(
-                    text = "Sign in",
+                    text = "Sign In",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = FinTrackPrimary
+                    color = colors.primary
                 )
             }
 
             Spacer(Modifier.size(size = 24.dp))
-
-
         }
-
-
     }
-
-
 }

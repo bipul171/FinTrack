@@ -8,5 +8,11 @@ data class CategoryEntity(
     @PrimaryKey(autoGenerate = true)
     val categoryId: Long = 0,
     val name: String,
-    val type: String
+    val type: String,
+
+    // Cloud Synchronization & Custom Category Fields
+    val firestoreId: String? = null,
+    val isSystem: Boolean = true,
+    val userId: Long? = null,
+    val updatedAt: Long = System.currentTimeMillis()
 )

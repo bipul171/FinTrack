@@ -2,51 +2,112 @@ package com.bipul.fintrack.data.repository
 
 import com.bipul.fintrack.data.local.dao.BudgetDao
 import com.bipul.fintrack.data.local.entity.BudgetEntity
+import com.bipul.fintrack.data.local.session.SessionManager
 import kotlinx.coroutines.flow.Flow
-import javax.inject.Inject
+import kotlinx.coroutines.flow.flowOf
 
-class BudgetRepository @Inject constructor(
-    private val budgetDao: BudgetDao
+class BudgetRepository(
+    private val budgetDao: BudgetDao,
+    private val sessionManager: SessionManager
 ) {
 
-    fun getAllBudgets(): Flow<List<BudgetEntity>> {
-        return budgetDao.getAllBudgets()
+    private fun isValidUser(userId: Long): Boolean {
+        return userId > 0L && userId == sessionManager.getUserId()
     }
 
+    // GET ALL BUDGETS
+    fun getAllBudgets(userId: Long): Flow<List<BudgetEntity>> {
+        return if (isValidUser(userId)) {
+            budgetDao.getAllBudgets(userId)
+        } else {
+            flowOf(emptyList())
+        }
+    }
+
+    // GET BUDGETS BY MONTH
     fun getBudgetsByMonth(
-        month: String
+        month: String,
+        userId: Long
     ): Flow<List<BudgetEntity>> {
-        return budgetDao.getBudgetsByMonth(month)
+        return if (isValidUser(userId)) {
+            budgetDao.getBudgetsByMonth(month, userId)
+        } else {
+            flowOf(emptyList())
+        }
     }
 
+    // GET BUDGETS BY CATEGORY
     fun getBudgetsByCategory(
-        categoryId: Long
+        categoryId: Long,
+        userId: Long
     ): Flow<List<BudgetEntity>> {
-        return budgetDao.getBudgetsByCategory(categoryId)
+        return if (isValidUser(userId)) {
+            budgetDao.getBudgetsByCategory(categoryId, userId)
+        } else {
+            flowOf(emptyList())
+        }
     }
 
-
+    // CHECK EXISTING BUDGET
     suspend fun existsBudget(
         categoryId: Long,
-        month: String
+        month: String,
+        userId: Long
     ): Boolean {
+
+        if (!isValidUser(userId)) {
+            return false
+        }
+
         return budgetDao.existsBudget(
-            categoryId,
-            month
+            categoryId = categoryId,
+            month = month,
+            userId = userId
         )
     }
 
+    // INSERT BUDGET
+    suspend fun insertBudget(budget: BudgetEntity) {
+        val activeUserId = sessionManager.getUserId()
 
-    suspend fun insertBudget(
-        budget: BudgetEntity
-    ) {
+        if (activeUserId <= 0L || budget.userId != activeUserId) {
+            throw SecurityException("Invalid budget owner")
+        }
+
         budgetDao.insertBudget(budget)
     }
 
-
+    // DELETE BUDGET (SOFT DELETE TOMBSTONE)
     suspend fun deleteBudget(
-        budget: BudgetEntity
+        budgetId: Long,
+        userId: Long
     ) {
-        budgetDao.deleteBudget(budget)
+        if (!isValidUser(userId)) {
+            throw SecurityException("Unauthorized budget deletion")
+        }
+
+        budgetDao.softDeleteBudget(
+            budgetId = budgetId,
+            userId = userId,
+            updateTime = System.currentTimeMillis()
+        )
+    }
+
+    // UPDATE BUDGET
+    suspend fun updateBudget(
+        budget: BudgetEntity,
+        userId: Long
+    ) {
+        if (!isValidUser(userId) || budget.userId != userId) {
+            throw SecurityException("Unauthorized budget update")
+        }
+
+        budgetDao.updateBudget(
+            budgetId = budget.budgetId,
+            userId = userId,
+            categoryId = budget.categoryId,
+            amount = budget.amount,
+            month = budget.month
+        )
     }
 }

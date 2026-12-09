@@ -1,17 +1,27 @@
 package com.bipul.fintrack.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.bipul.fintrack.data.local.preferences.BiometricPreferences
 import com.bipul.fintrack.data.local.session.SessionManager
+import com.bipul.fintrack.screens.analytics.AnalyticsScreen
+import com.bipul.fintrack.screens.auth.BiometricLockScreen
 import com.bipul.fintrack.screens.auth.ForgotPasswordScreen
 import com.bipul.fintrack.screens.auth.SignInScreen
 import com.bipul.fintrack.screens.auth.SignUpScreen
 import com.bipul.fintrack.screens.budget.AddBudgetScreen
 import com.bipul.fintrack.screens.budget.BudgetScreen
 import com.bipul.fintrack.screens.home.HomeScreen
+import com.bipul.fintrack.screens.profile.ChangePasswordScreen
+import com.bipul.fintrack.screens.profile.EditProfileScreen
 import com.bipul.fintrack.screens.profile.ProfileScreen
+import com.bipul.fintrack.screens.settings.SettingsScreen
 import com.bipul.fintrack.screens.splash.SplashScreen
 import com.bipul.fintrack.screens.transaction.AddTransactionScreen
 import com.bipul.fintrack.screens.transaction.TransactionScreen
@@ -22,20 +32,27 @@ import com.bipul.fintrack.screens.welcome.WelcomeScreenThree
 @Composable
 fun WelcomeNavGraph(
     navController: NavHostController,
-    sessionManager: SessionManager
+    sessionManager: SessionManager,
+    biometricPreferences: BiometricPreferences,
+    activity: FragmentActivity
 ) {
+    val currentUserId = sessionManager.getUserId()
+
+    val biometricEnabled by remember(currentUserId) {
+        biometricPreferences.isBiometricEnabled(currentUserId)
+    }.collectAsState(initial = false)
     NavHost(
         navController = navController,
-        startDestination = AppRoutes.SplashScreen.route,
+        startDestination = AppRoutes.SplashScreen.route
     ) {
-
         composable(AppRoutes.SplashScreen.route) {
             SplashScreen {
-
-                val destination = if (
-                    sessionManager.isRememberMeEnabled()
-                ) {
-                    AppRoutes.Home.route
+                val destination = if (sessionManager.isRememberMeEnabled()) {
+                    if (biometricEnabled) {
+                        AppRoutes.BiometricLock.route
+                    } else {
+                        AppRoutes.Home.route
+                    }
                 } else {
                     AppRoutes.WelcomeOne.route
                 }
@@ -44,10 +61,27 @@ fun WelcomeNavGraph(
                     popUpTo(AppRoutes.SplashScreen.route) {
                         inclusive = true
                     }
+                    launchSingleTop = true
                 }
             }
         }
 
+        composable(AppRoutes.BiometricLock.route) {
+            BiometricLockScreen(
+                activity = activity,
+                onAuthenticated = {
+                    navController.navigate(AppRoutes.Home.route) {
+                        popUpTo(AppRoutes.BiometricLock.route) {
+                            inclusive = true
+                        }
+                        launchSingleTop = true
+                    }
+                },
+                onAuthenticationError = {
+                    // Keep the user on the lock screen.
+                }
+            )
+        }
 
         composable(AppRoutes.WelcomeOne.route) {
             WelcomeScreenOne(navController)
@@ -72,6 +106,7 @@ fun WelcomeNavGraph(
         composable(AppRoutes.Home.route) {
             HomeScreen(navController)
         }
+
         composable(AppRoutes.Profile.route) {
             ProfileScreen(
                 navController = navController,
@@ -83,18 +118,20 @@ fun WelcomeNavGraph(
             TransactionScreen(navController)
         }
 
-        composable(AppRoutes.Budget.route){
-            BudgetScreen(
-                navController = navController
-            )
+        composable(AppRoutes.Analytics.route) {
+            AnalyticsScreen(navController = navController)
         }
 
-        composable(
-            route = AppRoutes.AddBudget.route
-        ) {
-            AddBudgetScreen(
-                navController = navController
-            )
+        composable(AppRoutes.Budget.route) {
+            BudgetScreen(navController = navController)
+        }
+
+        composable(AppRoutes.ChangePassword.route) {
+            ChangePasswordScreen(navController = navController)
+        }
+
+        composable(AppRoutes.AddBudget.route) {
+            AddBudgetScreen(navController = navController)
         }
 
         composable(AppRoutes.ForgotPassword.route) {
@@ -107,6 +144,7 @@ fun WelcomeNavGraph(
                         popUpTo(AppRoutes.ForgotPassword.route) {
                             inclusive = true
                         }
+                        launchSingleTop = true
                     }
                 }
             )
@@ -118,9 +156,16 @@ fun WelcomeNavGraph(
             )
         }
 
+        composable(AppRoutes.EditProfile.route) {
+            EditProfileScreen(
+                navController = navController
+            )
+        }
+
+        composable(AppRoutes.Settings.route) {
+            SettingsScreen(
+                navController = navController
+            )
+        }
     }
-
-
-
-
 }

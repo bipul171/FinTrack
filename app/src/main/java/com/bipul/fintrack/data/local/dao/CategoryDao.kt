@@ -25,4 +25,16 @@ interface CategoryDao {
 
     @Query("SELECT * FROM categories")
     suspend fun getAllCategoriesOnce(): List<CategoryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCategories(categories: List<CategoryEntity>)
+
+    @Query("SELECT * FROM categories WHERE name = :name AND type = :type LIMIT 1")
+    suspend fun getCategoryByNameAndType(name: String, type: String): CategoryEntity?
+
+    @Query("SELECT * FROM categories WHERE firestoreId = :firestoreId LIMIT 1")
+    suspend fun getCategoryByFirestoreId(firestoreId: String): CategoryEntity?
+
+    @Query("SELECT * FROM categories WHERE categoryId = :categoryId LIMIT 1")
+    suspend fun getCategoryById(categoryId: Long): CategoryEntity?
 }

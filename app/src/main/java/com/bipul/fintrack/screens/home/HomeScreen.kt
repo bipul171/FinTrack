@@ -2,7 +2,11 @@ package com.bipul.fintrack.screens.home
 
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.border
+import com.bipul.fintrack.ui.theme.incomeColor
+import com.bipul.fintrack.ui.theme.incomeContainer
+import com.bipul.fintrack.ui.theme.expenseColor
+import com.bipul.fintrack.ui.theme.expenseContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Remove
@@ -32,6 +37,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -41,7 +47,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -54,25 +59,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import coil.compose.AsyncImage
 import com.bipul.fintrack.data.local.entity.CategoryEntity
 import com.bipul.fintrack.data.local.entity.TransactionEntity
 import com.bipul.fintrack.navigation.AppRoutes
+import com.bipul.fintrack.screens.auth.UserViewModel
 import com.bipul.fintrack.screens.category.CategoryViewModel
 import com.bipul.fintrack.screens.transaction.TransactionViewModel
+import java.io.File
 import java.util.Calendar
 
 @Composable
 fun HomeScreen(
     navController: NavHostController,
-    viewModel: TransactionViewModel = hiltViewModel()
+    viewModel: TransactionViewModel = hiltViewModel(),
+    homeViewModel: HomeViewModel = hiltViewModel(),
+    userViewModel: UserViewModel = hiltViewModel()
 ) {
+
+    val userName by homeViewModel.userName.collectAsState(
+        initial = "User"
+    )
+
     var showIncomeDialog by remember {
         mutableStateOf(false)
     }
@@ -81,9 +98,11 @@ fun HomeScreen(
         mutableStateOf(false)
     }
 
-    val transactions by viewModel.currentMonthTransactions.collectAsState(
+    val allTransactions by viewModel.transactions.collectAsState(
         initial = emptyList()
     )
+
+    val financialSummary by viewModel.financialSummary.collectAsState()
 
     val categoryViewModel: CategoryViewModel = hiltViewModel()
 
@@ -91,142 +110,23 @@ fun HomeScreen(
         initial = emptyList()
     )
 
-    val totalIncome = transactions
-        .filter {
-            it.transactionType.equals(
-                "Income",
-                ignoreCase = true
-            )
-        }
-        .sumOf {
-            it.amount
-        }
+    val currentUser by userViewModel.currentUser.collectAsState(initial = null)
 
-    val totalExpense = transactions
-        .filter {
-            it.transactionType.equals(
-                "Expense",
-                ignoreCase = true
-            )
-        }
-        .sumOf {
-            it.amount
-        }
-
-    val totalBalance = totalIncome - totalExpense
-
-    val totalTransactions = transactions.size
-
-    val maxAmount = maxOf(
-        totalIncome,
-        totalExpense,
-        1.0
-    )
-
-    val incomeProgress =
-        (totalIncome / maxAmount).toFloat()
-
-    val expenseProgress =
-        (totalExpense / maxAmount).toFloat()
+    val totalBalance = financialSummary.lifetimeIncome - financialSummary.lifetimeExpense
+    val monthlyIncome = financialSummary.monthlyIncome
+    val monthlyExpense = financialSummary.monthlyExpense
+    val totalTransactions = financialSummary.monthlyTransactionCount
+    val incomeProgress = financialSummary.incomeProgress
+    val expenseProgress = financialSummary.expenseProgress
 
     val context = LocalContext.current
 
     Scaffold(
         bottomBar = {
-            NavigationBar(
-                containerColor = if (isSystemInDarkTheme()) {
-                    Color(0xFF1C2115)
-                } else {
-                    Color(0xFFF5F7FA)
-                },
-                tonalElevation = 8.dp
-            ) {
-
-                NavigationBarItem(
-                    selected = true,
-                    onClick = {},
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Home,
-                            contentDescription = "Home",
-                            modifier = Modifier.size(26.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = "Home",
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = if (isSystemInDarkTheme()) {
-                            Color(0xFFE8F5A8)
-                        } else {
-                            Color(0xFF365314)
-                        },
-                        selectedTextColor = if (isSystemInDarkTheme()) {
-                            Color(0xFFE8F5A8)
-                        } else {
-                            Color(0xFF365314)
-                        },
-                        indicatorColor = if (isSystemInDarkTheme()) {
-                            Color(0xFF4B5318)
-                        } else {
-                            Color(0xFFD9E88A)
-                        },
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
-
-                NavigationBarItem(
-                    selected = false,
-                    onClick = {
-                        navController.navigate("transaction")
-                    },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.ReceiptLong,
-                            contentDescription = "Transactions",
-                            modifier = Modifier.size(26.dp)
-                        )
-                    },
-                    label = {
-                        Text("Transactions")
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
-
-                NavigationBarItem(
-                    selected = false,
-                    onClick = {
-                        navController.navigate("budget")
-                    },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.AccountBalanceWallet,
-                            contentDescription = "Budget",
-                            modifier = Modifier.size(26.dp)
-                        )
-                    },
-                    label = {
-                        Text("Budget")
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
-            }
+            AppBottomBar(
+                navController = navController,
+                currentRoute = AppRoutes.Home.route
+            )
         }
     ) { innerPadding ->
 
@@ -240,6 +140,8 @@ fun HomeScreen(
 
             item {
                 HomeHeader(
+                    userName = userName,
+                    profileImagePath = currentUser?.profileImagePath,
                     onProfileClick = {
                         navController.navigate(AppRoutes.Profile.route)
                     }
@@ -254,8 +156,8 @@ fun HomeScreen(
 
             item {
                 IncomeExpenseSection(
-                    income = totalIncome,
-                    expense = totalExpense
+                    income = monthlyIncome,
+                    expense = monthlyExpense
                 )
             }
 
@@ -273,8 +175,8 @@ fun HomeScreen(
             item {
 
                 MonthlySummarySection(
-                    totalIncome = totalIncome,
-                    totalExpense = totalExpense,
+                    totalIncome = monthlyIncome,
+                    totalExpense = monthlyExpense,
                     totalTransactions = totalTransactions,
                     incomeProgress = incomeProgress,
                     expenseProgress = expenseProgress
@@ -285,7 +187,7 @@ fun HomeScreen(
                 )
 
                 RecentTransactionsSection(
-                    transactions = transactions,
+                    transactions = allTransactions,
                     categoryMap = categories.associateBy { it.categoryId }
                 )
             }
@@ -294,7 +196,6 @@ fun HomeScreen(
 
     // Income Dialog
     if (showIncomeDialog) {
-
         AmountDialog(
             title = "Add Income",
             confirmText = "Add Income",
@@ -302,48 +203,33 @@ fun HomeScreen(
                 showIncomeDialog = false
             },
             onConfirm = { amount ->
-
                 viewModel.addTransaction(
                     amount = amount,
                     transactionType = "Income",
                     note = "Quick Income"
                 )
-
                 showIncomeDialog = false
-
-                Toast.makeText(
-                    context,
-                    "Income added successfully",
-                    Toast.LENGTH_SHORT
-                ).show()
+                Toast.makeText(context, "Income added successfully", Toast.LENGTH_SHORT).show()
             }
         )
     }
 
     // Expense Dialog
     if (showExpenseDialog) {
-
         ExpenseDialog(
             categories = categories,
             onDismiss = {
                 showExpenseDialog = false
             },
             onConfirm = { amount, categoryId ->
-
                 viewModel.addTransaction(
                     amount = amount,
                     transactionType = "Expense",
                     note = "Quick Expense",
                     categoryId = categoryId
                 )
-
                 showExpenseDialog = false
-
-                Toast.makeText(
-                    context,
-                    "Expense added successfully",
-                    Toast.LENGTH_SHORT
-                ).show()
+                Toast.makeText(context, "Expense added successfully", Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -351,10 +237,11 @@ fun HomeScreen(
 
 @Composable
 fun HomeHeader(
+    userName: String,
+    profileImagePath: String?,
     onProfileClick: () -> Unit
 ) {
     val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-    val isDark = isSystemInDarkTheme()
 
     val greeting = when (currentHour) {
         in 5..11 -> "Good Morning,"
@@ -363,29 +250,10 @@ fun HomeHeader(
         else -> "Good Night,"
     }
 
-    val greetingColor = if (isDark) {
-        Color(0xFFCBD5E1)
-    } else {
-        Color(0xFF64748B)
-    }
-
-    val nameColor = if (isDark) {
-        Color(0xFFE0E7FF)
-    } else {
-        Color(0xFF1E3A8A)
-    }
-
-    val profileBackground = if (isDark) {
-        Color(0xFF312E81)
-    } else {
-        Color(0xFFE0E7FF)
-    }
-
-    val profileIconColor = if (isDark) {
-        Color(0xFFC7D2FE)
-    } else {
-        Color(0xFF3730A3)
-    }
+    val greetingColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val nameColor = MaterialTheme.colorScheme.onBackground
+    val profileBackground = MaterialTheme.colorScheme.primaryContainer
+    val profileIconColor = MaterialTheme.colorScheme.onPrimaryContainer
 
     Row(
         modifier = Modifier
@@ -398,7 +266,6 @@ fun HomeHeader(
         Column(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-
             Text(
                 text = greeting,
                 fontSize = 15.sp,
@@ -407,13 +274,14 @@ fun HomeHeader(
             )
 
             Text(
-                text = "Md. Bipul Mia",
+                text = userName,
                 fontSize = 25.sp,
                 fontWeight = FontWeight.Bold,
                 color = nameColor
             )
         }
 
+        // প্রোফাইল পিকচার পাসপোর্ট সাইজের মতো গোল (Circular Crop) দেখানোর জন্য ContentScale.Crop ব্যবহার করা হয়েছে
         IconButton(
             onClick = onProfileClick,
             modifier = Modifier
@@ -422,11 +290,64 @@ fun HomeHeader(
                     color = profileBackground,
                     shape = CircleShape
                 )
+                .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), CircleShape)
+                .clip(CircleShape)
         ) {
-            Icon(
-                imageVector = Icons.Default.Person,
-                contentDescription = "Profile",
-                tint = profileIconColor
+            val imageFile = profileImagePath?.let { File(it) }
+
+            if (imageFile != null && imageFile.exists()) {
+                AsyncImage(
+                    model = imageFile,
+                    contentDescription = "Profile Picture",
+                    contentScale = ContentScale.Crop, // পাসপোর্ট সাইজের মতো পারফেক্ট গোল ক্রপ
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = "Default Profile",
+                    tint = profileIconColor
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AppBottomBar(
+    navController: NavHostController,
+    currentRoute: String?
+) {
+    val items = listOf(
+        Triple(AppRoutes.Home.route, "Home", Icons.Default.Home),
+        Triple(AppRoutes.Transaction.route, "Transaction", Icons.Default.ReceiptLong),
+        Triple(AppRoutes.Analytics.route, "Analytics", Icons.Default.PieChart),
+        Triple(AppRoutes.Budget.route, "Budget", Icons.Default.AccountBalanceWallet)
+    )
+
+    NavigationBar {
+        items.forEach { (route, label, icon) ->
+            NavigationBarItem(
+                selected = currentRoute == route,
+                onClick = {
+                    if (currentRoute != route) {
+                        navController.navigate(route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                },
+                icon = {
+                    Icon(imageVector = icon, contentDescription = label)
+                },
+                label = {
+                    Text(text = label)
+                }
             )
         }
     }
@@ -436,33 +357,14 @@ fun HomeHeader(
 fun TotalBalanceCard(
     balance: Double
 ) {
-    val isDark = isSystemInDarkTheme()
-
-    val backgroundColor = if (isDark) {
-        Color(0xFF1E3A8A)
-    } else {
-        Color(0xFFE0E7FF)
-    }
-
-    val titleColor = if (isDark) {
-        Color(0xFFDCE7FF)
-    } else {
-        Color(0xFF3730A3)
-    }
-
-    val amountColor = if (isDark) {
-        Color.White
-    } else {
-        Color(0xFF1E1B4B)
-    }
+    val backgroundColor = MaterialTheme.colorScheme.primaryContainer
+    val titleColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+    val amountColor = MaterialTheme.colorScheme.onPrimaryContainer
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = backgroundColor
-        )
+        colors = CardDefaults.cardColors(containerColor = backgroundColor)
     ) {
         Column(
             modifier = Modifier
@@ -470,7 +372,6 @@ fun TotalBalanceCard(
                 .padding(vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-
             Text(
                 text = "Total Balance",
                 fontSize = 17.sp,
@@ -490,49 +391,24 @@ fun TotalBalanceCard(
     }
 }
 
-
 @Composable
 fun IncomeExpenseSection(
     income: Double,
     expense: Double
 ) {
-    val isDark = isSystemInDarkTheme()
-
-    val incomeBackground = if (isDark) {
-        Color(0xFF123B2A)
-    } else {
-        Color(0xFFE8F5E9)
-    }
-
-    val incomeColor = if (isDark) {
-        Color(0xFF86EFAC)
-    } else {
-        Color(0xFF15803D)
-    }
-
-    val expenseBackground = if (isDark) {
-        Color(0xFF451A1A)
-    } else {
-        Color(0xFFFFEBEE)
-    }
-
-    val expenseColor = if (isDark) {
-        Color(0xFFFCA5A5)
-    } else {
-        Color(0xFFDC2626)
-    }
+    val incomeBackground = MaterialTheme.colorScheme.incomeContainer
+    val incomeColor = MaterialTheme.colorScheme.incomeColor
+    val expenseBackground = MaterialTheme.colorScheme.expenseContainer
+    val expenseColor = MaterialTheme.colorScheme.expenseColor
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-
         Card(
             modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = incomeBackground
-            )
+            colors = CardDefaults.cardColors(containerColor = incomeBackground)
         ) {
             Column(
                 modifier = Modifier
@@ -540,7 +416,6 @@ fun IncomeExpenseSection(
                     .padding(vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-
                 Text(
                     text = "Income",
                     fontSize = 18.sp,
@@ -562,9 +437,7 @@ fun IncomeExpenseSection(
         Card(
             modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = expenseBackground
-            )
+            colors = CardDefaults.cardColors(containerColor = expenseBackground)
         ) {
             Column(
                 modifier = Modifier
@@ -572,7 +445,6 @@ fun IncomeExpenseSection(
                     .padding(vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-
                 Text(
                     text = "Expense",
                     fontSize = 18.sp,
@@ -593,42 +465,17 @@ fun IncomeExpenseSection(
     }
 }
 
-
 @Composable
 fun QuickActionsSection(
     onIncomeClick: () -> Unit,
     onExpenseClick: () -> Unit
 ) {
-    val isDark = isSystemInDarkTheme()
+    val incomeBackground = MaterialTheme.colorScheme.incomeContainer
+    val incomeContent = MaterialTheme.colorScheme.incomeColor
+    val expenseBackground = MaterialTheme.colorScheme.expenseContainer
+    val expenseContent = MaterialTheme.colorScheme.expenseColor
 
-    val incomeBackground = if (isDark) {
-        Color(0xFF166534)
-    } else {
-        Color(0xFFDCFCE7)
-    }
-
-    val incomeContent = if (isDark) {
-        Color(0xFFDCFCE7)
-    } else {
-        Color(0xFF15803D)
-    }
-
-    val expenseBackground = if (isDark) {
-        Color(0xFF991B1B)
-    } else {
-        Color(0xFFFEE2E2)
-    }
-
-    val expenseContent = if (isDark) {
-        Color(0xFFFEE2E2)
-    } else {
-        Color(0xFFDC2626)
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth()
-    ) {
-
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "Quick Actions",
             fontSize = 20.sp,
@@ -641,7 +488,6 @@ fun QuickActionsSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-
             Button(
                 onClick = onIncomeClick,
                 modifier = Modifier
@@ -653,18 +499,9 @@ fun QuickActionsSection(
                     contentColor = incomeContent
                 )
             ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Add Income"
-                )
-
+                Icon(imageVector = Icons.Default.Add, contentDescription = "Add Income")
                 Spacer(modifier = Modifier.width(8.dp))
-
-                Text(
-                    text = "Income",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Text(text = "Income", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
 
             Button(
@@ -678,18 +515,9 @@ fun QuickActionsSection(
                     contentColor = expenseContent
                 )
             ) {
-                Icon(
-                    imageVector = Icons.Default.Remove,
-                    contentDescription = "Add Expense"
-                )
-
+                Icon(imageVector = Icons.Default.Remove, contentDescription = "Add Expense")
                 Spacer(modifier = Modifier.width(8.dp))
-
-                Text(
-                    text = "Expense",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Text(text = "Expense", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -702,176 +530,81 @@ fun AmountDialog(
     onDismiss: () -> Unit,
     onConfirm: (Double) -> Unit
 ) {
-
-    var amountText by remember {
-        mutableStateOf("")
-    }
+    var amountText by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-
-        title = {
-            Text(
-                text = title
-            )
-        },
-
+        title = { Text(text = title) },
         text = {
-
             OutlinedTextField(
                 value = amountText,
-
-                onValueChange = {
-                    amountText = it
-                },
-
-                label = {
-                    Text(
-                        text = "Amount"
-                    )
-                },
-
+                onValueChange = { amountText = it },
+                label = { Text(text = "Amount") },
                 singleLine = true
             )
         },
-
         confirmButton = {
-
             Button(
                 onClick = {
-
-                    val amount =
-                        amountText.toDoubleOrNull()
-
-                    if (
-                        amount != null &&
-                        amount > 0
-                    ) {
+                    val amount = amountText.toDoubleOrNull()
+                    if (amount != null && amount > 0) {
                         onConfirm(amount)
                     }
                 }
             ) {
-
-                Text(
-                    text = confirmText
-                )
+                Text(text = confirmText)
             }
         },
-
         dismissButton = {
-
-            OutlinedButton(
-                onClick = onDismiss
-            ) {
-
-                Text(
-                    text = "Cancel"
-                )
+            OutlinedButton(onClick = onDismiss) {
+                Text(text = "Cancel")
             }
         }
     )
 }
 
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpenseDialog(
     categories: List<CategoryEntity>,
     onDismiss: () -> Unit,
     onConfirm: (Double, Long) -> Unit
 ) {
-
-    var amountText by remember {
-        mutableStateOf("")
-    }
-
-    var selectedCategory by remember {
-        mutableStateOf("")
-    }
-
-    var selectedCategoryId by remember {
-        mutableStateOf<Long?>(null)
-    }
-
-    var categoryExpanded by remember {
-        mutableStateOf(false)
-    }
+    var amountText by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("") }
+    var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
+    var categoryExpanded by remember { mutableStateOf(false) }
 
     val expenseCategories = categories.filter {
-        it.type.equals(
-            "Expense",
-            ignoreCase = true
-        )
+        it.type.equals("Expense", ignoreCase = true)
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-
-        title = {
-            Text(
-                text = "Add Expense"
-            )
-        },
-
+        title = { Text(text = "Add Expense") },
         text = {
-
             Column {
-
                 OutlinedTextField(
                     value = amountText,
-
-                    onValueChange = {
-                        amountText = it
-                    },
-
-                    label = {
-                        Text(
-                            text = "Amount"
-                        )
-                    },
-
+                    onValueChange = { amountText = it },
+                    label = { Text(text = "Amount") },
                     singleLine = true,
-
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(
-                    modifier = Modifier.height(12.dp)
-                )
+                Spacer(modifier = Modifier.height(12.dp))
 
                 ExposedDropdownMenuBox(
                     expanded = categoryExpanded,
-
-                    onExpandedChange = {
-                        categoryExpanded = !categoryExpanded
-                    }
+                    onExpandedChange = { categoryExpanded = !categoryExpanded }
                 ) {
-
                     OutlinedTextField(
                         value = selectedCategory,
-
                         onValueChange = {},
-
                         readOnly = true,
-
-                        label = {
-                            Text(
-                                text = "Category"
-                            )
-                        },
-
-                        placeholder = {
-                            Text(
-                                text = "Select category"
-                            )
-                        },
-
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(
-                                expanded = categoryExpanded
-                            )
-                        },
-
+                        label = { Text(text = "Category") },
+                        placeholder = { Text(text = "Select category") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -879,29 +612,14 @@ fun ExpenseDialog(
 
                     ExposedDropdownMenu(
                         expanded = categoryExpanded,
-
-                        onDismissRequest = {
-                            categoryExpanded = false
-                        }
+                        onDismissRequest = { categoryExpanded = false }
                     ) {
-
                         expenseCategories.forEach { category ->
-
                             DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = category.name
-                                    )
-                                },
-
+                                text = { Text(text = category.name) },
                                 onClick = {
-
-                                    selectedCategory =
-                                        category.name
-
-                                    selectedCategoryId =
-                                        category.categoryId
-
+                                    selectedCategory = category.name
+                                    selectedCategoryId = category.categoryId
                                     categoryExpanded = false
                                 }
                             )
@@ -910,49 +628,25 @@ fun ExpenseDialog(
                 }
             }
         },
-
         confirmButton = {
-
             Button(
                 onClick = {
-
-                    val amount =
-                        amountText.toDoubleOrNull()
-
-                    if (
-                        amount != null &&
-                        amount > 0 &&
-                        selectedCategoryId != null
-                    ) {
-
-                        onConfirm(
-                            amount,
-                            selectedCategoryId!!
-                        )
+                    val amount = amountText.toDoubleOrNull()
+                    if (amount != null && amount > 0 && selectedCategoryId != null) {
+                        onConfirm(amount, selectedCategoryId!!)
                     }
                 }
             ) {
-
-                Text(
-                    text = "Add Expense"
-                )
+                Text(text = "Add Expense")
             }
         },
-
         dismissButton = {
-
-            OutlinedButton(
-                onClick = onDismiss
-            ) {
-
-                Text(
-                    text = "Cancel"
-                )
+            OutlinedButton(onClick = onDismiss) {
+                Text(text = "Cancel")
             }
         }
     )
 }
-
 
 @Composable
 fun RecentTransactionsSection(
@@ -963,9 +657,7 @@ fun RecentTransactionsSection(
         .sortedByDescending { it.date }
         .take(5)
 
-    Column(
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "Recent Transactions",
             fontSize = 20.sp,
@@ -978,13 +670,10 @@ fun RecentTransactionsSection(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
-                    alpha = 0.45f
-                )
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
             )
         ) {
             if (recentTransactions.isEmpty()) {
-
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -997,28 +686,19 @@ fun RecentTransactionsSection(
                         modifier = Modifier.size(40.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
                     Spacer(modifier = Modifier.height(8.dp))
-
                     Text(
                         text = "No transactions yet.",
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-
             } else {
-
-                Column(
-                    modifier = Modifier.padding(vertical = 6.dp)
-                ) {
+                Column(modifier = Modifier.padding(vertical = 6.dp)) {
                     recentTransactions.forEach { transaction ->
-
                         TransactionItem(
                             transaction = transaction,
-                            category = transaction.categoryId?.let {
-                                categoryMap[it]
-                            }
+                            category = transaction.categoryId?.let { categoryMap[it] }
                         )
 
                         if (transaction != recentTransactions.last()) {
@@ -1033,68 +713,26 @@ fun RecentTransactionsSection(
     }
 }
 
-
 @Composable
 fun TransactionItem(
     transaction: TransactionEntity,
     category: CategoryEntity?
 ) {
-    val isIncome = transaction.transactionType.equals(
-        "Income",
-        ignoreCase = true
-    )
-
-    val accentColor = if (isIncome) {
-        if (isSystemInDarkTheme()) {
-            Color(0xFF4ADE80)
-        } else {
-            Color(0xFF16A34A)
-        }
-    } else {
-        if (isSystemInDarkTheme()) {
-            Color(0xFFF87171)
-        } else {
-            Color(0xFFDC2626)
-        }
-    }
-
-    val iconBackground = if (isIncome) {
-        if (isSystemInDarkTheme()) {
-            Color(0xFF14532D)
-        } else {
-            Color(0xFFDCFCE7)
-        }
-    } else {
-        if (isSystemInDarkTheme()) {
-            Color(0xFF7F1D1D)
-        } else {
-            Color(0xFFFEE2E2)
-        }
-    }
-
-    val icon = if (isIncome) {
-        Icons.Default.ArrowDownward
-    } else {
-        Icons.Default.ArrowUpward
-    }
+    val isIncome = transaction.transactionType.equals("Income", ignoreCase = true)
+    val accentColor = if (isIncome) MaterialTheme.colorScheme.incomeColor else MaterialTheme.colorScheme.expenseColor
+    val iconBackground = if (isIncome) MaterialTheme.colorScheme.incomeContainer else MaterialTheme.colorScheme.expenseContainer
+    val icon = if (isIncome) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(
-                horizontal = 16.dp,
-                vertical = 14.dp
-            ),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .background(
-                    color = iconBackground,
-                    shape = CircleShape
-                ),
+                .background(color = iconBackground, shape = CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -1107,19 +745,13 @@ fun TransactionItem(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        Column(
-            modifier = Modifier.weight(1f)
-        ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = transaction.note.ifBlank {
-                    transaction.transactionType
-                },
+                text = transaction.note.ifBlank { transaction.transactionType },
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
-
             Spacer(modifier = Modifier.height(3.dp))
-
             Text(
                 text = category?.name ?: "Uncategorized",
                 fontSize = 13.sp,
@@ -1128,9 +760,7 @@ fun TransactionItem(
         }
 
         Text(
-            text = "${if (isIncome) "+" else "-"} ৳ ${
-                "%.2f".format(transaction.amount)
-            }",
+            text = "${if (isIncome) "+" else "-"} ৳ ${"%.2f".format(transaction.amount)}",
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             color = accentColor
@@ -1146,30 +776,11 @@ fun MonthlySummarySection(
     incomeProgress: Float,
     expenseProgress: Float
 ) {
-    val isDark = isSystemInDarkTheme()
+    val incomeColor = MaterialTheme.colorScheme.incomeColor
+    val expenseColor = MaterialTheme.colorScheme.expenseColor
+    val progressBackground = MaterialTheme.colorScheme.surfaceVariant
 
-    val incomeColor = if (isDark) {
-        Color(0xFF4ADE80)
-    } else {
-        Color(0xFF16A34A)
-    }
-
-    val expenseColor = if (isDark) {
-        Color(0xFFF87171)
-    } else {
-        Color(0xFFDC2626)
-    }
-
-    val progressBackground = if (isDark) {
-        Color(0xFF334155)
-    } else {
-        Color(0xFFE2E8F0)
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth()
-    ) {
-
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "Monthly Summary",
             fontSize = 20.sp,
@@ -1182,9 +793,7 @@ fun MonthlySummarySection(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
-                    alpha = 0.45f
-                )
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
             )
         ) {
             Column(
@@ -1193,8 +802,6 @@ fun MonthlySummarySection(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-
-                // Income
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1206,7 +813,6 @@ fun MonthlySummarySection(
                         fontWeight = FontWeight.SemiBold,
                         color = incomeColor
                     )
-
                     Text(
                         text = "৳ ${"%.2f".format(totalIncome)}",
                         fontSize = 16.sp,
@@ -1226,7 +832,6 @@ fun MonthlySummarySection(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Expense
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1238,7 +843,6 @@ fun MonthlySummarySection(
                         fontWeight = FontWeight.SemiBold,
                         color = expenseColor
                     )
-
                     Text(
                         text = "৳ ${"%.2f".format(totalExpense)}",
                         fontSize = 16.sp,
@@ -1256,9 +860,7 @@ fun MonthlySummarySection(
                     trackColor = progressBackground
                 )
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1270,7 +872,6 @@ fun MonthlySummarySection(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium
                     )
-
                     Text(
                         text = totalTransactions.toString(),
                         fontSize = 17.sp,

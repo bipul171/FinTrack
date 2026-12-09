@@ -1,3 +1,4 @@
+
 package com.bipul.fintrack.data.repository
 
 import com.bipul.fintrack.data.local.dao.UserDao
@@ -11,23 +12,24 @@ class UserRepository @Inject constructor(
     suspend fun insertUser(user: UserEntity): Long =
         userDao.insertUser(user)
 
-    suspend fun loginByUsername(
-        username: String,
-        passwordHash: String
+    suspend fun getUserByUsername(
+        username: String
     ): UserEntity? =
-        userDao.loginByUsername(username, passwordHash)
+        userDao.getUserByUsername(username)
 
-    suspend fun loginByEmail(
-        email: String,
-        passwordHash: String
+    suspend fun getUserByEmail(
+        email: String
     ): UserEntity? =
-        userDao.loginByEmail(email, passwordHash)
+        userDao.getUserByEmail(email)
 
     suspend fun usernameExists(username: String): Boolean =
         userDao.usernameExists(username)
 
     suspend fun emailExists(email: String): Boolean =
         userDao.emailExists(email)
+
+    suspend fun getUserById(userId: Long): UserEntity? =
+        userDao.getUserById(userId)
 
     suspend fun findUserByUsernameAndEmail(
         username: String,
@@ -41,4 +43,20 @@ class UserRepository @Inject constructor(
     ) {
         userDao.updatePassword(userId, passwordHash)
     }
+
+    suspend fun updateUser(user: UserEntity): Int =
+        userDao.updateUser(user)
+
+    suspend fun getUserByFirebaseUid(firebaseUid: String): UserEntity? =
+        userDao.getUserByFirebaseUid(firebaseUid)
+
+    suspend fun updateFirebaseUid(userId: Long, firebaseUid: String): Int =
+        userDao.updateFirebaseUid(userId, firebaseUid)
+
+    suspend fun updateProfilePhoto(
+        userId: Long,
+        path: String?,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Int =
+        userDao.updateProfilePhoto(userId, path, updatedAt)
 }
