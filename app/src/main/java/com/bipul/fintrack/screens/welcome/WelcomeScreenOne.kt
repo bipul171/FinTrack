@@ -12,17 +12,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -31,20 +31,16 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.bipul.fintrack.R
 import com.bipul.fintrack.navigation.AppRoutes
-import com.bipul.fintrack.ui.theme.FinTrackPrimary
-
 
 @OptIn(ExperimentalMaterial3Api::class)
-
-
 @Composable
 fun WelcomeScreenOne(navController: NavHostController) {
 
+    val colors = MaterialTheme.colorScheme
 
     Scaffold(
-        containerColor = Color.Black,
+        containerColor = colors.background,
     ) { innerPadding ->
-
 
         Column(
             modifier = Modifier
@@ -54,10 +50,9 @@ fun WelcomeScreenOne(navController: NavHostController) {
 
         ) {
 
-
             LinearProgressIndicator(
-                color = Color(0xFF5865F2),
-                trackColor = Color(0xFF2C2C2C),
+                color = colors.primary,
+                trackColor = colors.surfaceVariant,
                 progress = { 0.33f },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -71,9 +66,7 @@ fun WelcomeScreenOne(navController: NavHostController) {
                     .fillMaxWidth(),
                 horizontalArrangement = Arrangement.Absolute.Right,
                 verticalAlignment = Alignment.CenterVertically
-
             ) {
-
 
                 TextButton(
                     onClick = { 
@@ -81,28 +74,23 @@ fun WelcomeScreenOne(navController: NavHostController) {
                     },
                     shape = RoundedCornerShape(50.dp),
                     colors = ButtonDefaults.textButtonColors(
-                        containerColor = Color(0xFF76D176),
-                        contentColor = Color.Black,
-                        disabledContentColor = Color.Gray,
-                        disabledContainerColor = Color.Gray
+                        containerColor = colors.secondaryContainer,
+                        contentColor = colors.onSecondaryContainer
                     )
                 ) {
                     Text(
                         "Skip",
-                        color = Color.Black,
+                        color = colors.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 16.dp),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
-
                     )
                 }
             }
 
-
             Spacer(Modifier.size(size = 40.dp))
 
             Image(
-
                 painter = painterResource(id = R.drawable.onboarding_wallet_1),
                 contentDescription = "Wallet",
                 modifier = Modifier
@@ -114,7 +102,7 @@ fun WelcomeScreenOne(navController: NavHostController) {
 
             Text(
                 text = "Your Money, Your Control, Your Way",
-                color = Color.White,
+                color = colors.onBackground,
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -126,7 +114,7 @@ fun WelcomeScreenOne(navController: NavHostController) {
 
             Text(
                 text = "Effortlessly manage your income and expenses for a stress-free financial future",
-                color = Color(0xFF9E9E9E),
+                color = colors.onSurfaceVariant,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Normal,
                 textAlign = TextAlign.Center,
@@ -147,8 +135,8 @@ fun WelcomeScreenOne(navController: NavHostController) {
                     .padding(bottom = 0.dp),
                 shape = RoundedCornerShape(50.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = FinTrackPrimary,
-                    contentColor = Color.White
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
                 )
             ) {
                 Text(
@@ -159,12 +147,6 @@ fun WelcomeScreenOne(navController: NavHostController) {
             }
 
             Spacer(Modifier.size(size = 24.dp))
-
-
         }
-
-
     }
-
-
 }

@@ -1,17 +1,16 @@
-
 package com.bipul.fintrack.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.bipul.fintrack.data.local.preferences.BiometricPreferences
 import com.bipul.fintrack.data.local.session.SessionManager
+import com.bipul.fintrack.screens.analytics.AnalyticsScreen
 import com.bipul.fintrack.screens.auth.BiometricLockScreen
 import com.bipul.fintrack.screens.auth.ForgotPasswordScreen
 import com.bipul.fintrack.screens.auth.SignInScreen
@@ -117,6 +116,10 @@ fun WelcomeNavGraph(
 
         composable(AppRoutes.Transaction.route) {
             TransactionScreen(navController)
+        }
+
+        composable(AppRoutes.Analytics.route) {
+            AnalyticsScreen(navController = navController)
         }
 
         composable(AppRoutes.Budget.route) {

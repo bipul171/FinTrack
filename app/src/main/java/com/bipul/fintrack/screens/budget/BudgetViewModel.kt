@@ -1,14 +1,18 @@
 
 package com.bipul.fintrack.screens.budget
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bipul.fintrack.data.local.entity.BudgetEntity
 import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.data.model.CategoryExpense
 import com.bipul.fintrack.data.repository.BudgetRepository
+import com.bipul.fintrack.data.repository.FirebaseAuthRepository
 import com.bipul.fintrack.data.repository.TransactionRepository
+import com.bipul.fintrack.data.sync.SyncWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,8 +37,18 @@ import javax.inject.Inject
 class BudgetViewModel @Inject constructor(
     private val repository: BudgetRepository,
     private val transactionRepository: TransactionRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val firebaseAuthRepository: FirebaseAuthRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
+
+    private fun triggerSync() {
+        firebaseAuthRepository.currentFirebaseUid?.let { uid ->
+            if (uid.isNotBlank()) {
+                SyncWorker.scheduleSync(appContext, uid)
+            }
+        }
+    }
 
     private val currentUserId: Long
         get() = sessionManager.getUserId()
@@ -170,6 +184,7 @@ class BudgetViewModel @Inject constructor(
                 )
 
                 repository.insertBudget(budget)
+                triggerSync()
 
                 onResult(true)
 
@@ -192,6 +207,7 @@ class BudgetViewModel @Inject constructor(
                 budgetId = budget.budgetId,
                 userId = userId
             )
+            triggerSync()
         }
     }
 
@@ -208,6 +224,7 @@ class BudgetViewModel @Inject constructor(
                 budget = budget,
                 userId = userId
             )
+            triggerSync()
         }
     }
 
