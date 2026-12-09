@@ -1,6 +1,7 @@
-
 package com.bipul.fintrack.util.security
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -16,7 +17,7 @@ object PasswordHasher {
     private const val ALGORITHM = "PBKDF2WithHmacSHA256"
     private const val FORMAT = "pbkdf2"
 
-    fun hash(password: String): String {
+    suspend fun hash(password: String): String = withContext(Dispatchers.Default) {
         require(password.isNotEmpty()) {
             "Password cannot be empty"
         }
@@ -26,7 +27,7 @@ object PasswordHasher {
 
         val hash = deriveHash(password, salt)
 
-        return listOf(
+        listOf(
             FORMAT,
             ITERATIONS.toString(),
             Base64.getEncoder().encodeToString(salt),
@@ -34,8 +35,8 @@ object PasswordHasher {
         ).joinToString(":")
     }
 
-    fun verify(password: String, storedHash: String): Boolean {
-        return try {
+    suspend fun verify(password: String, storedHash: String): Boolean = withContext(Dispatchers.Default) {
+        try {
             if (storedHash.startsWith("$FORMAT:")) {
                 verifyPbkdf2(password, storedHash)
             } else {
