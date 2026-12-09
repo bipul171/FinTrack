@@ -42,3 +42,6 @@ keystore.properties
 *.jks
 *.keystore
 *.ks
+.idea/markdown.xml
+.idea/planningMode.xml
+app/release/
