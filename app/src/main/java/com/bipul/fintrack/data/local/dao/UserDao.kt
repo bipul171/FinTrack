@@ -84,4 +84,38 @@ interface UserDao {
         userId: Long,
         passwordHash: String
     )
+
+    // Get user by Firebase UID
+    @Query("""
+        SELECT * FROM users
+        WHERE firebaseUid = :firebaseUid
+        LIMIT 1
+    """)
+    suspend fun getUserByFirebaseUid(
+        firebaseUid: String
+    ): UserEntity?
+
+    // Update Firebase UID
+    @Query("""
+        UPDATE users
+        SET firebaseUid = :firebaseUid
+        WHERE userId = :userId
+    """)
+    suspend fun updateFirebaseUid(
+        userId: Long,
+        firebaseUid: String
+    ): Int
+
+    // Update profile photo path
+    @Query("""
+        UPDATE users
+        SET profileImagePath = :path,
+            updatedAt = :updatedAt
+        WHERE userId = :userId
+    """)
+    suspend fun updateProfilePhoto(
+        userId: Long,
+        path: String?,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Int
 }
