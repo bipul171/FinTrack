@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "363757043743",
+    "project_id": "fintrack-171",
+    "storage_bucket": "fintrack-171.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:363757043743:android:6313bd5eabf17017cf952a",
+        "android_client_info": {
+          "package_name": "com.bipul.fintrack"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBBDte7JI-i9hAlu9riH6-z_441ub9fQAk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
