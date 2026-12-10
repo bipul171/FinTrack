@@ -2,6 +2,7 @@ package com.bipul.fintrack.data.remote.firestore
 
 import com.bipul.fintrack.data.remote.firestore.model.BudgetDto
 import com.bipul.fintrack.data.remote.firestore.model.CategoryDto
+import com.bipul.fintrack.data.remote.firestore.model.RecurringBillDto
 import com.bipul.fintrack.data.remote.firestore.model.TransactionDto
 import com.bipul.fintrack.data.remote.firestore.model.UserProfileDto
 import com.google.firebase.firestore.DocumentSnapshot
@@ -54,6 +55,24 @@ fun DocumentSnapshot.toCategoryDto(): CategoryDto? {
         type = getString("type") ?: "",
         isSystem = isSys,
         updatedAt = (get("updatedAt") as? Number)?.toLong() ?: 0L
+    )
+}
+
+fun DocumentSnapshot.toRecurringBillDto(): RecurringBillDto? {
+    if (!exists()) return null
+    val isDel = (getBoolean("deleted") == true) || (getBoolean("isDeleted") == true)
+    return RecurringBillDto(
+        firestoreId = getString("firestoreId") ?: id,
+        title = getString("title") ?: "",
+        amount = (get("amount") as? Number)?.toDouble() ?: 0.0,
+        categoryName = getString("categoryName") ?: "General",
+        dueDayOfMonth = (get("dueDayOfMonth") as? Number)?.toInt() ?: 1,
+        note = getString("note") ?: "",
+        isActive = getBoolean("isActive") ?: true,
+        lastPaidMonth = getString("lastPaidMonth"),
+        createdAt = (get("createdAt") as? Number)?.toLong() ?: 0L,
+        updatedAt = (get("updatedAt") as? Number)?.toLong() ?: 0L,
+        isDeleted = isDel
     )
 }
 
@@ -237,6 +256,58 @@ class FirestoreSyncService @Inject constructor(
                 .await()
 
             val dtos = snapshot.documents.mapNotNull { it.toCategoryDto() }
+            Result.success(dtos)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Recurring Bills Sync
+    suspend fun uploadRecurringBill(userId: String, bill: RecurringBillDto): Result<Unit> {
+        return try {
+            val docRef = firestore.collection("users")
+                .document(userId)
+                .collection("recurring_bills")
+                .document(bill.firestoreId)
+
+            val dataMap = hashMapOf(
+                "firestoreId" to bill.firestoreId,
+                "title" to bill.title,
+                "amount" to bill.amount,
+                "categoryName" to bill.categoryName,
+                "dueDayOfMonth" to bill.dueDayOfMonth,
+                "note" to bill.note,
+                "isActive" to bill.isActive,
+                "lastPaidMonth" to bill.lastPaidMonth,
+                "createdAt" to bill.createdAt,
+                "updatedAt" to bill.updatedAt,
+                "deleted" to bill.isDeleted,
+                "isDeleted" to bill.isDeleted
+            )
+
+            docRef.set(dataMap, SetOptions.merge()).await()
+
+            val serverSnap = docRef.get(Source.SERVER).await()
+            if (serverSnap.exists()) {
+                Result.success(Unit)
+            } else {
+                Result.failure(IllegalStateException("Recurring bill server verification failed"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun downloadRecurringBills(userId: String, sinceTime: Long = 0L): Result<List<RecurringBillDto>> {
+        return try {
+            val snapshot = firestore.collection("users")
+                .document(userId)
+                .collection("recurring_bills")
+                .whereGreaterThanOrEqualTo("updatedAt", sinceTime)
+                .get()
+                .await()
+
+            val dtos = snapshot.documents.mapNotNull { it.toRecurringBillDto() }
             Result.success(dtos)
         } catch (e: Exception) {
             Result.failure(e)

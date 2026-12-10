@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.bipul.fintrack.data.local.dao.BudgetDao
 import com.bipul.fintrack.data.local.dao.CategoryDao
+import com.bipul.fintrack.data.local.dao.RecurringBillDao
 import com.bipul.fintrack.data.local.dao.TransactionDao
 import com.bipul.fintrack.data.local.dao.UserDao
 import com.bipul.fintrack.data.local.database.FinTrackDatabase
@@ -13,6 +14,7 @@ import com.bipul.fintrack.data.local.database.MIGRATION_6_7
 import com.bipul.fintrack.data.local.database.MIGRATION_7_8
 import com.bipul.fintrack.data.local.database.MIGRATION_8_9
 import com.bipul.fintrack.data.local.database.MIGRATION_9_10
+import com.bipul.fintrack.data.local.database.MIGRATION_10_11
 import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.data.repository.BudgetRepository
 import com.bipul.fintrack.data.repository.CategoryRepository
@@ -46,7 +48,8 @@ object DatabaseModule {
                 MIGRATION_6_7,
                 MIGRATION_7_8,
                 MIGRATION_8_9,
-                MIGRATION_9_10
+                MIGRATION_9_10,
+                MIGRATION_10_11
             )
             .build()
     }
@@ -81,6 +84,14 @@ object DatabaseModule {
         database: FinTrackDatabase
     ): UserDao {
         return database.userDao()
+    }
+
+    // RECURRING BILL DAO
+    @Provides
+    fun provideRecurringBillDao(
+        database: FinTrackDatabase
+    ): RecurringBillDao {
+        return database.recurringBillDao()
     }
 
     // TRANSACTION REPOSITORY
