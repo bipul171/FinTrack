@@ -140,7 +140,7 @@ class SyncWorker @AssistedInject constructor(
                 val remoteCatList = remoteCategoriesResult.getOrDefault(emptyList())
                 Log.d("SyncWorker", "[STEP 2] Downloaded ${remoteCatList.size} categories from Firestore")
                 for (remoteCat in remoteCatList) {
-                    val localCat = resolveCategory(remoteCat.firestoreId, remoteCat.name, remoteCat.type)
+                    val localCat = resolveCategory(remoteCat.firestoreId, remoteCat.name, remoteCat.type, localUserId)
                     if (localCat == null) {
                         Log.d("SyncWorker", "[STEP 2] Inserting new remote category '${remoteCat.name}' into Room...")
                         val newCustomCategory = CategoryEntity(
@@ -149,6 +149,7 @@ class SyncWorker @AssistedInject constructor(
                             firestoreId = remoteCat.firestoreId,
                             isSystem = false,
                             userId = localUserId,
+                            systemCategoryKey = null,
                             updatedAt = remoteCat.updatedAt
                         )
                         categoryDao.insertCategory(newCustomCategory)
@@ -156,9 +157,11 @@ class SyncWorker @AssistedInject constructor(
                 }
             }
 
-            // Upload Local Custom Categories
-            val allLocalCategories = categoryDao.getAllCategoriesOnce()
-            val customLocalCategories = allLocalCategories.filter { !it.isSystem && it.userId == localUserId }
+            // Upload Local Custom Categories (Filter out system categories and ambiguous legacy categories)
+            val allLocalCategories = categoryDao.getAllCategoriesOnce(localUserId)
+            val customLocalCategories = allLocalCategories.filter {
+                it.systemCategoryKey == null && !it.isSystem && it.userId == localUserId
+            }
             Log.d("SyncWorker", "[STEP 2] Found ${customLocalCategories.size} local custom categories")
 
             for (cat in customLocalCategories) {
@@ -182,7 +185,7 @@ class SyncWorker @AssistedInject constructor(
                     val localBdg = budgetDao.getBudgetByFirestoreId(remoteDto.firestoreId)
                     if (localBdg == null) {
                         if (!remoteDto.isDeleted) {
-                            val resolvedCategory = resolveCategory(remoteDto.categoryFirestoreId, remoteDto.categoryName, "Expense")
+                            val resolvedCategory = resolveCategory(remoteDto.categoryFirestoreId, remoteDto.categoryName, "Expense", localUserId)
                             val newBdg = BudgetEntity(
                                 categoryId = resolvedCategory?.categoryId ?: 1L,
                                 amount = remoteDto.amount,
@@ -204,7 +207,7 @@ class SyncWorker @AssistedInject constructor(
                         }
                     } else if (localBdg.syncStatus != "PENDING") {
                         if (remoteDto.updatedAt > localBdg.updatedAt) {
-                            val resolvedCategory = resolveCategory(remoteDto.categoryFirestoreId, remoteDto.categoryName, "Expense")
+                            val resolvedCategory = resolveCategory(remoteDto.categoryFirestoreId, remoteDto.categoryName, "Expense", localUserId)
                             budgetDao.updateBudget(
                                 budgetId = localBdg.budgetId,
                                 userId = localUserId,
@@ -228,7 +231,7 @@ class SyncWorker @AssistedInject constructor(
                     val localTx = transactionDao.getTransactionByFirestoreId(remoteDto.firestoreId)
                     if (localTx == null) {
                         if (!remoteDto.isDeleted) {
-                            val resolvedCategory = resolveCategory(remoteDto.categoryFirestoreId, remoteDto.categoryName, remoteDto.categoryType ?: remoteDto.transactionType)
+                            val resolvedCategory = resolveCategory(remoteDto.categoryFirestoreId, remoteDto.categoryName, remoteDto.categoryType ?: remoteDto.transactionType, localUserId)
                             val newTx = TransactionEntity(
                                 amount = remoteDto.amount,
                                 transactionType = remoteDto.transactionType,
@@ -252,7 +255,7 @@ class SyncWorker @AssistedInject constructor(
                         }
                     } else if (localTx.syncStatus != "PENDING") {
                         if (remoteDto.updatedAt > localTx.updatedAt) {
-                            val resolvedCategory = resolveCategory(remoteDto.categoryFirestoreId, remoteDto.categoryName, remoteDto.categoryType ?: remoteDto.transactionType)
+                            val resolvedCategory = resolveCategory(remoteDto.categoryFirestoreId, remoteDto.categoryName, remoteDto.categoryType ?: remoteDto.transactionType, localUserId)
                             transactionDao.updateTransaction(
                                 transactionId = localTx.transactionId,
                                 userId = localUserId,
@@ -272,7 +275,7 @@ class SyncWorker @AssistedInject constructor(
             val pendingTx = transactionDao.getPendingTransactions(localUserId)
             Log.d("SyncWorker", "[STEP 5] Found ${pendingTx.size} pending local transactions to upload")
 
-            val categoriesMap = categoryDao.getAllCategoriesOnce().associateBy { it.categoryId }
+            val categoriesMap = categoryDao.getAllCategoriesOnce(localUserId).associateBy { it.categoryId }
 
             for (tx in pendingTx) {
                 var validFirestoreId = tx.firestoreId
@@ -439,14 +442,15 @@ class SyncWorker @AssistedInject constructor(
     private suspend fun resolveCategory(
         categoryFirestoreId: String?,
         categoryName: String?,
-        categoryType: String
+        categoryType: String,
+        localUserId: Long
     ): CategoryEntity? {
         if (!categoryFirestoreId.isNullOrBlank()) {
             val found = categoryDao.getCategoryByFirestoreId(categoryFirestoreId)
             if (found != null) return found
         }
         if (!categoryName.isNullOrBlank()) {
-            val foundByName = categoryDao.getCategoryByNameAndType(categoryName, categoryType)
+            val foundByName = categoryDao.getCategoryByNameAndType(categoryName, categoryType, localUserId)
             if (foundByName != null) return foundByName
         }
         return null

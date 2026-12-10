@@ -2,7 +2,11 @@ package com.bipul.fintrack.screens.category
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
+import com.bipul.fintrack.data.local.dao.BudgetDao
+import com.bipul.fintrack.data.local.database.FinTrackDatabase
 import com.bipul.fintrack.data.local.entity.CategoryEntity
+import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.data.repository.CategoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
@@ -11,7 +15,10 @@ import javax.inject.Inject
 
 @HiltViewModel
 class CategoryViewModel @Inject constructor(
-    private val repository: CategoryRepository
+    private val repository: CategoryRepository,
+    private val budgetDao: BudgetDao,
+    private val sessionManager: SessionManager,
+    private val database: FinTrackDatabase
 ) : ViewModel() {
 
     val categories: Flow<List<CategoryEntity>> =
@@ -22,19 +29,52 @@ class CategoryViewModel @Inject constructor(
         type: String
     ) {
         viewModelScope.launch {
+            val normalizedName = name.trim()
+            if (normalizedName.isEmpty()) return@launch
+
+            val activeUserId = sessionManager.getUserId()
+            if (activeUserId <= 0L) return@launch
 
             val category = CategoryEntity(
-                name = name.trim(),
+                name = normalizedName,
                 type = type
             )
 
-            repository.insertCategory(category)
+            runCatching { repository.insertCategory(category) }
         }
     }
 
-    fun deleteCategory(category: CategoryEntity) {
+    fun deleteCategory(
+        category: CategoryEntity,
+        onBlockedByBudget: (() -> Unit)? = null,
+        onSuccess: (() -> Unit)? = null
+    ) {
         viewModelScope.launch {
-            repository.deleteCategory(category)
+            val activeUserId = sessionManager.getUserId()
+            if (activeUserId <= 0L) return@launch
+
+            // Reject system categories
+            if (category.systemCategoryKey != null) return@launch
+
+            var deleted = false
+            database.withTransaction {
+                val hasActiveBudget = budgetDao.getAllBudgetsOnce(activeUserId)
+                    .any { it.categoryId == category.categoryId }
+
+                if (hasActiveBudget) {
+                    onBlockedByBudget?.invoke()
+                    return@withTransaction
+                }
+
+                val affectedRows = repository.deleteCategory(category)
+                if (affectedRows > 0) {
+                    deleted = true
+                }
+            }
+
+            if (deleted) {
+                onSuccess?.invoke()
+            }
         }
     }
 
@@ -44,12 +84,11 @@ class CategoryViewModel @Inject constructor(
         onResult: (Long) -> Unit
     ) {
         viewModelScope.launch {
-
             val normalizedName = name.trim()
+            if (normalizedName.isEmpty()) return@launch
 
-            if (normalizedName.isEmpty()) {
-                return@launch
-            }
+            val activeUserId = sessionManager.getUserId()
+            if (activeUserId <= 0L) return@launch
 
             val existingCategory = repository
                 .getAllCategoriesOnce()
@@ -59,11 +98,8 @@ class CategoryViewModel @Inject constructor(
                 }
 
             val categoryId = if (existingCategory != null) {
-
                 existingCategory.categoryId
-
             } else {
-
                 repository.insertCategory(
                     CategoryEntity(
                         name = normalizedName,

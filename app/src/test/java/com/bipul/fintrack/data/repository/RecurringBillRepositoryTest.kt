@@ -87,7 +87,7 @@ class RecurringBillRepositoryTest {
             lastTransactionId = null
         )
 
-        whenever(mockCategoryDao.getCategoryByNameAndType("Housing", "Expense"))
+        whenever(mockCategoryDao.getCategoryByNameAndType("Housing", "Expense", 1L))
             .thenReturn(CategoryEntity(categoryId = 5, name = "Housing", type = "Expense"))
         whenever(mockTransactionDao.insertTransactionAndGetId(any()))
             .thenReturn(99L)
