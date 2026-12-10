@@ -174,6 +174,18 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
     }
 }
 
+// Version 11 -> 12: Add systemCategoryKey column and unique index to categories.
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE categories ADD COLUMN systemCategoryKey TEXT")
+        db.execSQL("""
+            CREATE UNIQUE INDEX IF NOT EXISTS
+            index_categories_systemCategoryKey
+            ON categories(systemCategoryKey)
+        """.trimIndent())
+    }
+}
+
 @Database(
     entities = [
         TransactionEntity::class,
@@ -182,7 +194,7 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
         UserEntity::class,
         RecurringBillEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 abstract class FinTrackDatabase : RoomDatabase() {
