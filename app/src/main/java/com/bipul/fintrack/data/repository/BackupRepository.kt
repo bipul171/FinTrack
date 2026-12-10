@@ -11,6 +11,7 @@ import com.bipul.fintrack.data.local.database.FinTrackDatabase
 import com.bipul.fintrack.data.local.entity.BudgetEntity
 import com.bipul.fintrack.data.local.entity.CategoryEntity
 import com.bipul.fintrack.data.local.entity.TransactionEntity
+import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.util.backup.BackupEncryptor
 import com.bipul.fintrack.util.backup.BackupPayload
 import com.bipul.fintrack.util.backup.BackupPayloadSummary
@@ -28,15 +29,28 @@ class BackupRepository @Inject constructor(
     private val userDao: UserDao,
     private val transactionDao: TransactionDao,
     private val budgetDao: BudgetDao,
-    private val categoryDao: CategoryDao
+    private val categoryDao: CategoryDao,
+    private val sessionManager: SessionManager
 ) {
 
     suspend fun createBackupPayload(userId: Long): BackupPayload = withContext(Dispatchers.IO) {
-        val user = userDao.getUserById(userId) ?: throw IllegalStateException("User not found")
+        val activeUserId = sessionManager.getUserId()
+        if (userId <= 0L || userId != activeUserId) {
+            throw SecurityException("Active user session mismatch or missing session")
+        }
+
+        val user = userDao.getUserById(activeUserId) ?: throw IllegalStateException("User not found")
         val metadata = UserMetadata(fullName = user.fullName, username = user.username, email = user.email)
-        val categories = categoryDao.getAllCategoriesOnce()
-        val transactions = transactionDao.getAllTransactionsOnce(userId)
-        val budgets = budgetDao.getAllBudgetsOnce(userId)
+
+        // Query user-scoped categories (canonical system defaults + active user's custom categories)
+        val allLocalCategories = categoryDao.getAllCategoriesOnce(activeUserId)
+        val categories = allLocalCategories.filter { cat ->
+            (cat.systemCategoryKey != null && cat.systemCategoryKey in CategoryEntity.CANONICAL_SYSTEM_KEYS) ||
+                    (cat.systemCategoryKey == null && !cat.isSystem && cat.userId == activeUserId)
+        }
+
+        val transactions = transactionDao.getAllTransactionsOnce(activeUserId)
+        val budgets = budgetDao.getAllBudgetsOnce(activeUserId)
 
         BackupPayload(
             backupVersion = 1,
@@ -106,6 +120,11 @@ class BackupRepository @Inject constructor(
         password: CharArray
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
+            val activeUserId = sessionManager.getUserId()
+            if (userId <= 0L || userId != activeUserId) {
+                return@withContext Result.failure(SecurityException("Active user session mismatch or missing session"))
+            }
+
             val bytes = context.contentResolver.openInputStream(uri)?.use { inputStream ->
                 inputStream.readBytes()
             } ?: return@withContext Result.failure(IllegalStateException("Could not read backup file"))
@@ -115,27 +134,98 @@ class BackupRepository @Inject constructor(
 
             // Safe Atomic Database Staging Restore using Room Transaction
             database.withTransaction {
-                // Clear existing user transactions & budgets
-                transactionDao.clearUserTransactions(userId)
-                budgetDao.clearUserBudgets(userId)
+                // Clear existing user transactions & budgets for active restoring user
+                transactionDao.clearUserTransactions(activeUserId)
+                budgetDao.clearUserBudgets(activeUserId)
 
-                // Restore categories
+                // Map old categoryId in backup payload -> restored/existing local categoryId
+                val categoryIdMap = mutableMapOf<Long, Long>()
+
                 if (payload.categories.isNotEmpty()) {
-                    categoryDao.insertCategories(payload.categories)
+                    val userScopedLocalCategories = categoryDao.getAllCategoriesOnce(activeUserId)
+                        .filter { it.systemCategoryKey == null && !it.isSystem && it.userId == activeUserId }
+
+                    for (payloadCat in payload.categories) {
+                        val oldId = payloadCat.categoryId
+                        val systemKey = payloadCat.systemCategoryKey
+
+                        if (!systemKey.isNullOrBlank()) {
+                            val canonicalMeta = CategoryEntity.CANONICAL_SYSTEM_CATEGORIES[systemKey]
+                            if (canonicalMeta != null) {
+                                // 1. Canonical System Category: Resolve against local canonical system category
+                                val existingSystemCat = categoryDao.getCategoryBySystemKey(systemKey)
+                                if (existingSystemCat != null) {
+                                    categoryIdMap[oldId] = existingSystemCat.categoryId
+                                } else {
+                                    // Seed missing canonical system category using AUTHORITATIVE metadata
+                                    val newSystemCat = CategoryEntity(
+                                        name = canonicalMeta.first,
+                                        type = canonicalMeta.second,
+                                        isSystem = true,
+                                        userId = null,
+                                        systemCategoryKey = systemKey
+                                    )
+                                    val insertedId = categoryDao.insertCategoryIgnore(newSystemCat)
+                                    val finalId = if (insertedId > 0L) insertedId else categoryDao.getCategoryBySystemKey(systemKey)?.categoryId ?: 0L
+                                    if (finalId <= 0L) {
+                                        throw IllegalStateException("Failed to resolve or insert canonical system category '$systemKey'")
+                                    }
+                                    categoryIdMap[oldId] = finalId
+                                }
+                            } else {
+                                throw IllegalArgumentException("Unrecognized systemCategoryKey '$systemKey' in backup payload")
+                            }
+                        } else {
+                            // 2. Custom Category: Match ONLY against existing custom categories owned by activeUserId
+                            val existingCustomCat = userScopedLocalCategories.firstOrNull {
+                                it.name.equals(payloadCat.name, ignoreCase = true) &&
+                                        it.type.equals(payloadCat.type, ignoreCase = true)
+                            }
+                            if (existingCustomCat != null) {
+                                categoryIdMap[oldId] = existingCustomCat.categoryId
+                            } else {
+                                val reboundCustomCat = CategoryEntity(
+                                    name = payloadCat.name,
+                                    type = payloadCat.type,
+                                    isSystem = false,
+                                    userId = activeUserId,
+                                    systemCategoryKey = null
+                                )
+                                val insertedId = categoryDao.insertCategory(reboundCustomCat)
+                                if (insertedId <= 0L) {
+                                    throw IllegalStateException("Failed to insert custom category '${payloadCat.name}'")
+                                }
+                                categoryIdMap[oldId] = insertedId
+                            }
+                        }
+                    }
                 }
 
-                // Restore user transactions
+                // Restore user transactions rebound to activeUserId and resolved categoryId
                 if (payload.transactions.isNotEmpty()) {
-                    val reboundTransactions = payload.transactions.map {
-                        it.copy(userId = userId)
+                    val reboundTransactions = payload.transactions.map { tx ->
+                        val mappedCatId = tx.categoryId?.let { catId ->
+                            categoryIdMap[catId] ?: throw IllegalStateException("Transaction references missing category ID $catId in backup payload")
+                        }
+                        tx.copy(
+                            transactionId = 0L, // Auto-generate new primary key
+                            userId = activeUserId,
+                            categoryId = mappedCatId
+                        )
                     }
                     transactionDao.insertTransactions(reboundTransactions)
                 }
 
-                // Restore user budgets
+                // Restore user budgets rebound to activeUserId and resolved categoryId
                 if (payload.budgets.isNotEmpty()) {
-                    val reboundBudgets = payload.budgets.map {
-                        it.copy(userId = userId)
+                    val reboundBudgets = payload.budgets.map { bdg ->
+                        val mappedCatId = categoryIdMap[bdg.categoryId]
+                            ?: throw IllegalStateException("Budget references missing category ID ${bdg.categoryId} in backup payload")
+                        bdg.copy(
+                            budgetId = 0L, // Auto-generate new primary key
+                            userId = activeUserId,
+                            categoryId = mappedCatId
+                        )
                     }
                     budgetDao.insertBudgets(reboundBudgets)
                 }
@@ -165,6 +255,9 @@ class BackupRepository @Inject constructor(
             obj.put("categoryId", cat.categoryId)
             obj.put("name", cat.name)
             obj.put("type", cat.type)
+            if (!cat.systemCategoryKey.isNullOrBlank()) {
+                obj.put("systemCategoryKey", cat.systemCategoryKey)
+            }
             catArray.put(obj)
         }
         root.put("categories", catArray)
@@ -219,11 +312,13 @@ class BackupRepository @Inject constructor(
         if (catArray != null) {
             for (i in 0 until catArray.length()) {
                 val obj = catArray.getJSONObject(i)
+                val sysKey = if (obj.has("systemCategoryKey") && !obj.isNull("systemCategoryKey")) obj.getString("systemCategoryKey") else null
                 categories.add(
                     CategoryEntity(
                         categoryId = obj.getLong("categoryId"),
                         name = obj.getString("name"),
-                        type = obj.getString("type")
+                        type = obj.getString("type"),
+                        systemCategoryKey = sysKey
                     )
                 )
             }

@@ -278,7 +278,7 @@ class TransactionViewModel @Inject constructor(
 
             if (ratio >= 1.0) {
                 if (!budget.is100PercentAlertSent) {
-                    val category = categoryDao.getCategoryById(categoryId)
+                    val category = categoryDao.getCategoryById(categoryId, userId)
                     val categoryName = category?.name ?: "Category"
                     NotificationHelper.showBudgetAlert(
                         context = appContext,
@@ -294,7 +294,7 @@ class TransactionViewModel @Inject constructor(
                 }
             } else if (ratio >= 0.80) {
                 if (!budget.is80PercentAlertSent) {
-                    val category = categoryDao.getCategoryById(categoryId)
+                    val category = categoryDao.getCategoryById(categoryId, userId)
                     val categoryName = category?.name ?: "Category"
                     NotificationHelper.showBudgetAlert(
                         context = appContext,

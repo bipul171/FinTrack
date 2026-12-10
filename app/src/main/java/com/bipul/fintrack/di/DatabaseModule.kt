@@ -125,9 +125,13 @@ object DatabaseModule {
     // CATEGORY REPOSITORY
     @Provides
     fun provideCategoryRepository(
-        categoryDao: CategoryDao
+        categoryDao: CategoryDao,
+        sessionManager: SessionManager
     ): CategoryRepository {
-        return CategoryRepository(categoryDao)
+        return CategoryRepository(
+            categoryDao,
+            sessionManager
+        )
     }
 
     // USER REPOSITORY

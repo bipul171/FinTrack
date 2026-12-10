@@ -9,41 +9,18 @@ class CategorySeeder @Inject constructor(
 ) {
 
     suspend fun seedDefaultCategories() {
-        val existingCategories = categoryDao.getAllCategoriesOnce()
-
-        if (existingCategories.isNotEmpty()) {
-            return
-        }
-
-        val defaultCategories = listOf(
-            CategoryEntity(
-                name = "Food",
-                type = "Expense"
-            ),
-            CategoryEntity(
-                name = "Transport",
-                type = "Expense"
-            ),
-            CategoryEntity(
-                name = "Entertainment",
-                type = "Expense"
-            ),
-            CategoryEntity(
-                name = "Shopping",
-                type = "Expense"
-            ),
-            CategoryEntity(
-                name = "Bills",
-                type = "Expense"
-            ),
-            CategoryEntity(
-                name = "Others",
-                type = "Expense"
-            )
-        )
-
-        defaultCategories.forEach { category ->
-            categoryDao.insertCategory(category)
+        for ((key, nameAndType) in CategoryEntity.CANONICAL_SYSTEM_CATEGORIES) {
+            val existingCategory = categoryDao.getCategoryBySystemKey(key)
+            if (existingCategory == null) {
+                val defaultCat = CategoryEntity(
+                    name = nameAndType.first,
+                    type = nameAndType.second,
+                    systemCategoryKey = key,
+                    isSystem = true,
+                    userId = null
+                )
+                categoryDao.insertCategoryIgnore(defaultCat)
+            }
         }
     }
 }

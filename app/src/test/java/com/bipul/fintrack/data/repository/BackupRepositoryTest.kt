@@ -8,6 +8,7 @@ import com.bipul.fintrack.data.local.database.FinTrackDatabase
 import com.bipul.fintrack.data.local.entity.BudgetEntity
 import com.bipul.fintrack.data.local.entity.CategoryEntity
 import com.bipul.fintrack.data.local.entity.TransactionEntity
+import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.util.backup.BackupEncryptor
 import com.bipul.fintrack.util.backup.BackupPayload
 import com.bipul.fintrack.util.backup.UserMetadata
@@ -20,6 +21,7 @@ import org.mockito.Mockito
 class BackupRepositoryTest {
 
     private lateinit var repository: BackupRepository
+    private lateinit var mockSessionManager: SessionManager
 
     @Before
     fun setUp() {
@@ -28,8 +30,11 @@ class BackupRepositoryTest {
         val transactionDao = Mockito.mock(TransactionDao::class.java)
         val budgetDao = Mockito.mock(BudgetDao::class.java)
         val categoryDao = Mockito.mock(CategoryDao::class.java)
+        mockSessionManager = Mockito.mock(SessionManager::class.java)
 
-        repository = BackupRepository(database, userDao, transactionDao, budgetDao, categoryDao)
+        Mockito.doReturn(5L).`when`(mockSessionManager).getUserId()
+
+        repository = BackupRepository(database, userDao, transactionDao, budgetDao, categoryDao, mockSessionManager)
     }
 
     @Test
@@ -44,7 +49,7 @@ class BackupRepositoryTest {
                 email = "john@example.com"
             ),
             categories = listOf(
-                CategoryEntity(categoryId = 1, name = "Food", type = "Expense"),
+                CategoryEntity(categoryId = 1, name = "Food", type = "Expense", systemCategoryKey = "SYSTEM_FOOD"),
                 CategoryEntity(categoryId = 2, name = "Salary", type = "Income")
             ),
             transactions = listOf(
@@ -75,6 +80,7 @@ class BackupRepositoryTest {
         assertEquals(samplePayload.backupVersion, deserialized.backupVersion)
         assertEquals(samplePayload.userMetadata.fullName, deserialized.userMetadata.fullName)
         assertEquals(samplePayload.categories.size, deserialized.categories.size)
+        assertEquals("SYSTEM_FOOD", deserialized.categories[0].systemCategoryKey)
         assertEquals(samplePayload.transactions.size, deserialized.transactions.size)
         assertEquals(samplePayload.transactions[0].amount, deserialized.transactions[0].amount, 0.001)
         assertEquals(samplePayload.budgets.size, deserialized.budgets.size)

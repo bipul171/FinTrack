@@ -79,7 +79,13 @@ class RecurringBillViewModel @Inject constructor(
         )
 
     val expenseCategories: Flow<List<CategoryEntity>> =
-        categoryDao.getCategoriesByType("Expense")
+        sessionManager.userId.flatMapLatest { userId ->
+            if (userId > 0L) {
+                categoryDao.getCategoriesByType("Expense", userId)
+            } else {
+                categoryDao.getSystemCategoriesByType("Expense")
+            }
+        }
 
     fun addRecurringBill(
         title: String,

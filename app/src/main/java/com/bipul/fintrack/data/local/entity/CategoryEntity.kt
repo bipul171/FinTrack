@@ -24,4 +24,17 @@ data class CategoryEntity(
     val isSystem: Boolean = true,
     val userId: Long? = null,
     val updatedAt: Long = System.currentTimeMillis()
-)
+) {
+    companion object {
+        val CANONICAL_SYSTEM_CATEGORIES = mapOf(
+            "SYSTEM_FOOD" to Pair("Food", "Expense"),
+            "SYSTEM_TRANSPORT" to Pair("Transport", "Expense"),
+            "SYSTEM_ENTERTAINMENT" to Pair("Entertainment", "Expense"),
+            "SYSTEM_SHOPPING" to Pair("Shopping", "Expense"),
+            "SYSTEM_BILLS" to Pair("Bills", "Expense"),
+            "SYSTEM_OTHERS" to Pair("Others", "Expense")
+        )
+
+        val CANONICAL_SYSTEM_KEYS = CANONICAL_SYSTEM_CATEGORIES.keys
+    }
+}

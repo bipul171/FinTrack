@@ -131,7 +131,7 @@ class RecurringBillRepository @Inject constructor(
             // Guard against duplicate creation for the same month
             if (bill.lastPaidMonth == currentMonthKey) return
 
-            val category = categoryDao.getCategoryByNameAndType(bill.categoryName, "Expense")
+            val category = categoryDao.getCategoryByNameAndType(bill.categoryName, "Expense", activeUserId)
             val noteText = bill.note.ifBlank { "Fixed recurring bill ($currentMonthKey)" }
 
             val transaction = TransactionEntity(
