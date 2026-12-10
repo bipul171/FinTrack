@@ -6,10 +6,12 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.bipul.fintrack.data.local.dao.BudgetDao
 import com.bipul.fintrack.data.local.dao.CategoryDao
+import com.bipul.fintrack.data.local.dao.RecurringBillDao
 import com.bipul.fintrack.data.local.dao.TransactionDao
 import com.bipul.fintrack.data.local.dao.UserDao
 import com.bipul.fintrack.data.local.entity.BudgetEntity
 import com.bipul.fintrack.data.local.entity.CategoryEntity
+import com.bipul.fintrack.data.local.entity.RecurringBillEntity
 import com.bipul.fintrack.data.local.entity.TransactionEntity
 import com.bipul.fintrack.data.local.entity.UserEntity
 
@@ -145,14 +147,42 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
+// Version 10 -> 11: Add recurring_bills table and indexes.
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS recurring_bills (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                userId INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                amount REAL NOT NULL,
+                categoryName TEXT NOT NULL,
+                dueDayOfMonth INTEGER NOT NULL DEFAULT 1,
+                note TEXT NOT NULL DEFAULT '',
+                isActive INTEGER NOT NULL DEFAULT 1,
+                lastPaidMonth TEXT,
+                lastTransactionId INTEGER,
+                firestoreId TEXT NOT NULL,
+                createdAt INTEGER NOT NULL,
+                updatedAt INTEGER NOT NULL,
+                isDeleted INTEGER NOT NULL DEFAULT 0,
+                syncStatus TEXT NOT NULL DEFAULT 'PENDING'
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_recurring_bills_userId ON recurring_bills(userId)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_recurring_bills_firestoreId ON recurring_bills(firestoreId)")
+    }
+}
+
 @Database(
     entities = [
         TransactionEntity::class,
         CategoryEntity::class,
         BudgetEntity::class,
-        UserEntity::class
+        UserEntity::class,
+        RecurringBillEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class FinTrackDatabase : RoomDatabase() {
@@ -164,4 +194,6 @@ abstract class FinTrackDatabase : RoomDatabase() {
     abstract fun budgetDao(): BudgetDao
 
     abstract fun userDao(): UserDao
+
+    abstract fun recurringBillDao(): RecurringBillDao
 }

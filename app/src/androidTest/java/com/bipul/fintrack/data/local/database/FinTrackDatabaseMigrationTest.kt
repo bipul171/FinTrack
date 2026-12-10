@@ -260,4 +260,42 @@ class FinTrackDatabaseMigrationTest {
 
         db.close()
     }
+
+    @Test
+    @Throws(IOException::class)
+    fun testMigration10To11_createsRecurringBillsTable() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.deleteDatabase(testDbName)
+
+        val config = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(testDbName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(10) {
+                override fun onCreate(db: SupportSQLiteDatabase) {}
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+            })
+            .build()
+
+        val helper = FrameworkSQLiteOpenHelperFactory().create(config)
+        val db = helper.writableDatabase
+
+        MIGRATION_10_11.migrate(db)
+
+        db.execSQL(
+            """
+            INSERT INTO recurring_bills (id, userId, title, amount, categoryName, dueDayOfMonth, note, isActive, firestoreId, createdAt, updatedAt, isDeleted, syncStatus)
+            VALUES (1, 1, 'Internet Bill', 60.0, 'Utilities', 5, 'Fiber', 1, 'bill_1_abc', 1700000000000, 1700000000000, 0, 'PENDING')
+            """.trimIndent()
+        )
+
+        val cursor = db.query("SELECT id, title, amount, categoryName, dueDayOfMonth FROM recurring_bills WHERE id = 1")
+        assert(cursor.moveToFirst())
+        assert(cursor.getLong(0) == 1L)
+        assert(cursor.getString(1) == "Internet Bill")
+        assert(cursor.getDouble(2) == 60.0)
+        assert(cursor.getString(3) == "Utilities")
+        assert(cursor.getInt(4) == 5)
+        cursor.close()
+
+        db.close()
+    }
 }

@@ -45,3 +45,6 @@ keystore.properties
 .idea/markdown.xml
 .idea/planningMode.xml
 app/release/
+
+app/google-services.json
+

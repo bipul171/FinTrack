@@ -15,6 +15,11 @@ interface TransactionDao {
         transaction: TransactionEntity
     )
 
+    @Insert
+    suspend fun insertTransactionAndGetId(
+        transaction: TransactionEntity
+    ): Long
+
     // UPDATE TRANSACTION - USER SPECIFIC
     @Query("""
         UPDATE transactions

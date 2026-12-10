@@ -21,6 +21,7 @@ import com.bipul.fintrack.screens.home.HomeScreen
 import com.bipul.fintrack.screens.profile.ChangePasswordScreen
 import com.bipul.fintrack.screens.profile.EditProfileScreen
 import com.bipul.fintrack.screens.profile.ProfileScreen
+import com.bipul.fintrack.screens.recurring.RecurringBillsScreen
 import com.bipul.fintrack.screens.settings.SettingsScreen
 import com.bipul.fintrack.screens.splash.SplashScreen
 import com.bipul.fintrack.screens.transaction.AddTransactionScreen
@@ -164,6 +165,12 @@ fun WelcomeNavGraph(
 
         composable(AppRoutes.Settings.route) {
             SettingsScreen(
+                navController = navController
+            )
+        }
+
+        composable(AppRoutes.RecurringBills.route) {
+            RecurringBillsScreen(
                 navController = navController
             )
         }

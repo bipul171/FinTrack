@@ -31,6 +31,8 @@ sealed class AppRoutes(val route: String) {
 
     object Settings : AppRoutes("settings")
 
+    object RecurringBills : AppRoutes("recurring_bills")
+
     object BiometricLock : AppRoutes("biometric_lock")
     object ChangePassword : AppRoutes("change_password")
 }

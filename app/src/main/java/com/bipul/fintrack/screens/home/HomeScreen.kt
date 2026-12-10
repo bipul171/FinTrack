@@ -3,6 +3,7 @@ package com.bipul.fintrack.screens.home
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import com.bipul.fintrack.ui.theme.incomeColor
 import com.bipul.fintrack.ui.theme.incomeContainer
 import com.bipul.fintrack.ui.theme.expenseColor
@@ -170,6 +171,10 @@ fun HomeScreen(
                         showExpenseDialog = true
                     }
                 )
+            }
+
+            item {
+                FixedBillsHomeSection(navController = navController)
             }
 
             item {
@@ -877,6 +882,156 @@ fun MonthlySummarySection(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FixedBillsHomeSection(
+    navController: NavHostController,
+    recurringViewModel: com.bipul.fintrack.screens.recurring.RecurringBillViewModel = hiltViewModel()
+) {
+    val bills by recurringViewModel.recurringBills.collectAsState(initial = emptyList())
+    val summary by recurringViewModel.summary.collectAsState()
+    val colors = MaterialTheme.colorScheme
+
+    val activeBills = bills.filter { it.isActive && !it.isDeleted }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Fixed Bills",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.onBackground
+            )
+
+            if (activeBills.isNotEmpty()) {
+                Text(
+                    text = "View All",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { navController.navigate(AppRoutes.RecurringBills.route) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = colors.surfaceVariant.copy(alpha = 0.45f)
+            )
+        ) {
+            if (activeBills.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "No fixed bills yet",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = { navController.navigate(AppRoutes.RecurringBills.route) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.primary,
+                            contentColor = colors.onPrimary
+                        )
+                    ) {
+                        Text(
+                            text = "+ Set Up Fixed Bills",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Monthly Checklist (${summary.paidCount}/${summary.paidCount + summary.unpaidCount} Paid)",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurface
+                        )
+                        Text(
+                            text = "৳ ${"%.2f".format(summary.totalAmount)}",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.primary
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    activeBills.take(3).forEach { bill ->
+                        val isPaid = bill.lastPaidMonth == summary.currentMonthKey
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            androidx.compose.material3.Checkbox(
+                                checked = isPaid,
+                                onCheckedChange = { checked ->
+                                    recurringViewModel.onToggleBillPaid(bill, checked)
+                                },
+                                modifier = Modifier.size(24.dp)
+                            )
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = bill.title,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isPaid) colors.onSurface.copy(alpha = 0.6f) else colors.onSurface,
+                                    textDecoration = if (isPaid) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None
+                                )
+                                Text(
+                                    text = "Due: Day ${bill.dueDayOfMonth} • ${bill.categoryName}",
+                                    fontSize = 11.sp,
+                                    color = colors.onSurfaceVariant
+                                )
+                            }
+
+                            Text(
+                                text = "৳ ${"%.2f".format(bill.amount)}",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isPaid) colors.primary else colors.onSurface
+                            )
+                        }
+                    }
                 }
             }
         }

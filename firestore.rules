@@ -1,8 +1,8 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -11,7 +11,6 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // User Data Isolation & Subcollection Rules
     match /users/{userId} {
       allow read, write: if isOwner(userId);
 
@@ -30,9 +29,12 @@ service cloud.firestore {
       match /categories/{categoryId} {
         allow read, write: if isOwner(userId);
       }
+
+      match /recurring_bills/{billId} {
+        allow read, write: if isOwner(userId);
+      }
     }
 
-    // Deny all other unmapped document access
     match /{document=**} {
       allow read, write: if false;
     }

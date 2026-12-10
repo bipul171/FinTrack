@@ -12,15 +12,18 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.bipul.fintrack.data.local.dao.BudgetDao
 import com.bipul.fintrack.data.local.dao.CategoryDao
+import com.bipul.fintrack.data.local.dao.RecurringBillDao
 import com.bipul.fintrack.data.local.dao.TransactionDao
 import com.bipul.fintrack.data.local.dao.UserDao
 import com.bipul.fintrack.data.local.entity.BudgetEntity
 import com.bipul.fintrack.data.local.entity.CategoryEntity
+import com.bipul.fintrack.data.local.entity.RecurringBillEntity
 import com.bipul.fintrack.data.local.entity.TransactionEntity
 import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.data.remote.firestore.FirestoreSyncService
 import com.bipul.fintrack.data.remote.firestore.model.BudgetDto
 import com.bipul.fintrack.data.remote.firestore.model.CategoryDto
+import com.bipul.fintrack.data.remote.firestore.model.RecurringBillDto
 import com.bipul.fintrack.data.remote.firestore.model.TransactionDto
 import com.bipul.fintrack.data.remote.firestore.model.UserProfileDto
 import com.bipul.fintrack.data.repository.FirebaseAuthRepository
@@ -44,7 +47,8 @@ class SyncWorker @AssistedInject constructor(
     private val userDao: UserDao,
     private val transactionDao: TransactionDao,
     private val budgetDao: BudgetDao,
-    private val categoryDao: CategoryDao
+    private val categoryDao: CategoryDao,
+    private val recurringBillDao: RecurringBillDao
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -339,6 +343,86 @@ class SyncWorker @AssistedInject constructor(
                     Log.d("SyncWorker", "[STEP 6] Successfully uploaded budget budgetId=${bdg.budgetId}")
                 } else {
                     Log.e("SyncWorker", "[STEP 6] Failed to upload budget budgetId=${bdg.budgetId}: ${uploadResult.exceptionOrNull()?.localizedMessage}")
+                }
+            }
+
+            // STEP 7: RECURRING BILLS DOWNLOAD & UPLOAD
+            Log.d("SyncWorker", "[STEP 7] Syncing Recurring Bills with Firestore...")
+            val remoteBillResult = firestoreSyncService.downloadRecurringBills(firebaseUid)
+            if (remoteBillResult.isSuccess) {
+                val remoteBillList = remoteBillResult.getOrDefault(emptyList())
+                for (remoteDto in remoteBillList) {
+                    val localBill = recurringBillDao.getRecurringBillByFirestoreId(remoteDto.firestoreId)
+                    if (localBill == null) {
+                        if (!remoteDto.isDeleted) {
+                            val newBill = RecurringBillEntity(
+                                userId = localUserId,
+                                title = remoteDto.title,
+                                amount = remoteDto.amount,
+                                categoryName = remoteDto.categoryName,
+                                dueDayOfMonth = remoteDto.dueDayOfMonth,
+                                note = remoteDto.note,
+                                isActive = remoteDto.isActive,
+                                lastPaidMonth = remoteDto.lastPaidMonth,
+                                firestoreId = remoteDto.firestoreId,
+                                createdAt = remoteDto.createdAt,
+                                updatedAt = remoteDto.updatedAt,
+                                isDeleted = remoteDto.isDeleted,
+                                syncStatus = "SYNCED"
+                            )
+                            recurringBillDao.insertRecurringBill(newBill)
+                        }
+                    } else if (remoteDto.isDeleted) {
+                        if (localBill.updatedAt <= remoteDto.updatedAt) {
+                            recurringBillDao.softDeleteBill(localBill.id, localUserId, remoteDto.updatedAt)
+                            recurringBillDao.markBillSynced(localBill.id, localBill.firestoreId, remoteDto.updatedAt)
+                        }
+                    } else if (localBill.syncStatus != "PENDING") {
+                        if (remoteDto.updatedAt > localBill.updatedAt) {
+                            recurringBillDao.updateRecurringBill(
+                                id = localBill.id,
+                                userId = localUserId,
+                                title = remoteDto.title,
+                                amount = remoteDto.amount,
+                                categoryName = remoteDto.categoryName,
+                                dueDayOfMonth = remoteDto.dueDayOfMonth,
+                                note = remoteDto.note,
+                                isActive = remoteDto.isActive,
+                                updateTime = remoteDto.updatedAt
+                            )
+                            recurringBillDao.markBillSynced(localBill.id, localBill.firestoreId, remoteDto.updatedAt)
+                        }
+                    }
+                }
+            }
+
+            val pendingBills = recurringBillDao.getPendingSyncBills(localUserId)
+            for (bill in pendingBills) {
+                var validBillFirestoreId = bill.firestoreId
+                if (validBillFirestoreId.isBlank()) {
+                    val generatedId = "bill_${bill.id}_${UUID.randomUUID()}"
+                    val updated = recurringBillDao.updateFirestoreIdIfBlank(bill.id, generatedId)
+                    if (updated > 0) {
+                        validBillFirestoreId = generatedId
+                    }
+                }
+
+                val billDto = RecurringBillDto(
+                    firestoreId = validBillFirestoreId,
+                    title = bill.title,
+                    amount = bill.amount,
+                    categoryName = bill.categoryName,
+                    dueDayOfMonth = bill.dueDayOfMonth,
+                    note = bill.note,
+                    isActive = bill.isActive,
+                    lastPaidMonth = bill.lastPaidMonth,
+                    createdAt = bill.createdAt,
+                    updatedAt = bill.updatedAt,
+                    isDeleted = bill.isDeleted
+                )
+                val uploadResult = firestoreSyncService.uploadRecurringBill(firebaseUid, billDto)
+                if (uploadResult.isSuccess) {
+                    recurringBillDao.markBillSynced(bill.id, validBillFirestoreId, bill.updatedAt)
                 }
             }
 

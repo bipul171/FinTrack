@@ -19,6 +19,7 @@ class SessionManager(context: Context) {
         preferences.getLong(KEY_USER_ID, DEFAULT_USER_ID)
     )
 
+    @get:JvmName("getUserIdStateFlow")
     val userId: StateFlow<Long> = _userId.asStateFlow()
 
     // Listen for session changes from other SessionManager instances
