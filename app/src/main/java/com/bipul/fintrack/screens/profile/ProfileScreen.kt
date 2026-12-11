@@ -134,22 +134,13 @@ fun ProfileScreen(
     val colors = MaterialTheme.colorScheme
     val logoutColor = Color(0xFFDC5454)
 
-    Scaffold(
-        bottomBar = {
-            AppBottomBar(
-                navController = navController,
-                currentRoute = AppRoutes.Profile.route
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(colors.background)
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 24.dp)
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 24.dp)
+    ) {
         Text(
             text = "My Profile",
             fontSize = 28.sp,
@@ -547,7 +538,7 @@ fun ProfileScreen(
                             navController.navigate(
                                 AppRoutes.SignIn.route
                             ) {
-                                popUpTo(AppRoutes.Home.route) {
+                                popUpTo(navController.graph.id) {
                                     inclusive = true
                                 }
                                 launchSingleTop = true
@@ -587,7 +578,6 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
     }
-}
 }
 
 @Composable

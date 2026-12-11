@@ -122,22 +122,12 @@ fun HomeScreen(
 
     val context = LocalContext.current
 
-    Scaffold(
-        bottomBar = {
-            AppBottomBar(
-                navController = navController,
-                currentRoute = AppRoutes.Home.route
-            )
-        }
-    ) { innerPadding ->
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues = innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
 
             item {
                 HomeHeader(
@@ -197,7 +187,6 @@ fun HomeScreen(
                 )
             }
         }
-    }
 
     // Income Dialog
     if (showIncomeDialog) {
@@ -316,44 +305,6 @@ fun HomeHeader(
                     tint = profileIconColor
                 )
             }
-        }
-    }
-}
-
-@Composable
-fun AppBottomBar(
-    navController: NavHostController,
-    currentRoute: String?
-) {
-    val items = listOf(
-        Triple(AppRoutes.Home.route, "Home", Icons.Default.Home),
-        Triple(AppRoutes.Transaction.route, "Transaction", Icons.Default.ReceiptLong),
-        Triple(AppRoutes.Analytics.route, "Analytics", Icons.Default.PieChart),
-        Triple(AppRoutes.Budget.route, "Budget", Icons.Default.AccountBalanceWallet)
-    )
-
-    NavigationBar {
-        items.forEach { (route, label, icon) ->
-            NavigationBarItem(
-                selected = currentRoute == route,
-                onClick = {
-                    if (currentRoute != route) {
-                        navController.navigate(route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
-                },
-                icon = {
-                    Icon(imageVector = icon, contentDescription = label)
-                },
-                label = {
-                    Text(text = label)
-                }
-            )
         }
     }
 }

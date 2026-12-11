@@ -104,22 +104,13 @@ fun TransactionScreen(
         it.categoryId
     }
 
-    Scaffold(
-        bottomBar = {
-            AppBottomBar(
-                navController = navHostController,
-                currentRoute = AppRoutes.Transaction.route
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
 
         item {
             Spacer(Modifier.height(8.dp))
@@ -188,7 +179,6 @@ fun TransactionScreen(
             Spacer(Modifier.height(8.dp))
         }
     }
-}
 
     transactionToDelete?.let { transaction ->
 

@@ -146,27 +146,18 @@ fun BudgetScreen(
             0f
         }
 
-    Scaffold(
-        bottomBar = {
-            AppBottomBar(
-                navController = navController,
-                currentRoute = AppRoutes.Budget.route
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                MaterialTheme.colorScheme.background
             )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    MaterialTheme.colorScheme.background
-                )
-                .padding(innerPadding)
-                .padding(
-                    horizontal = 18.dp,
-                    vertical = 18.dp
-                ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+            .padding(
+                horizontal = 18.dp,
+                vertical = 18.dp
+            ),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
 
         // ==========================================
         // HEADER
@@ -422,7 +413,6 @@ fun BudgetScreen(
                 modifier = Modifier.height(8.dp)
             )
         }
-    }
     }
 
     // Custom month and year picker

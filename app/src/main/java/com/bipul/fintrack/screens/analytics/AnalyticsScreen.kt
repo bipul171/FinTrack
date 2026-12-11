@@ -18,11 +18,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -127,37 +129,39 @@ fun AnalyticsScreen(
 
     val colors = MaterialTheme.colorScheme
 
-    Scaffold(
-        bottomBar = {
-            AppBottomBar(
-                navController = navController,
-                currentRoute = AppRoutes.Analytics.route
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(colors.background)
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { navController.popBackStack() }) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back"
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = "Analytics",
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.onBackground
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Visual breakdown of your category expenses",
-                    fontSize = 14.sp,
-                    color = colors.onSurfaceVariant
-                )
             }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Visual breakdown of your category expenses",
+                fontSize = 14.sp,
+                color = colors.onSurfaceVariant
+            )
+        }
 
             item {
                 Row(
@@ -266,7 +270,6 @@ fun AnalyticsScreen(
             }
         }
     }
-}
 
 @Composable
 fun PieChartCanvas(

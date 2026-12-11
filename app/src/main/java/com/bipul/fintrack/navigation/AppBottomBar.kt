@@ -3,7 +3,7 @@ package com.bipul.fintrack.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -20,9 +20,9 @@ sealed class BottomNavDestination(
     val icon: ImageVector
 ) {
     object Home : BottomNavDestination(AppRoutes.Home.route, "Home", Icons.Default.Home)
-    object Transaction : BottomNavDestination(AppRoutes.Transaction.route, "Transaction", Icons.Default.ReceiptLong)
-    object Analytics : BottomNavDestination(AppRoutes.Analytics.route, "Analytics", Icons.Default.PieChart)
+    object Transaction : BottomNavDestination(AppRoutes.Transaction.route, "Transactions", Icons.Default.ReceiptLong)
     object Budget : BottomNavDestination(AppRoutes.Budget.route, "Budget", Icons.Default.AccountBalanceWallet)
+    object Profile : BottomNavDestination(AppRoutes.Profile.route, "Profile", Icons.Default.Person)
 }
 
 @Composable
@@ -33,8 +33,8 @@ fun AppBottomBar(
     val items = listOf(
         BottomNavDestination.Home,
         BottomNavDestination.Transaction,
-        BottomNavDestination.Analytics,
-        BottomNavDestination.Budget
+        BottomNavDestination.Budget,
+        BottomNavDestination.Profile
     )
 
     NavigationBar {
