@@ -804,7 +804,7 @@ fun TransactionList(
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(
-            text = "Recent Transactions",
+            text = "All Transactions",
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
