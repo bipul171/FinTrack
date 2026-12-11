@@ -228,7 +228,8 @@ class TransactionViewModel @Inject constructor(
         transactionType: String,
         note: String = "",
         categoryId: Long? = null,
-        userId: Long? = null
+        userId: Long? = null,
+        date: Long = System.currentTimeMillis()
     ) {
         viewModelScope.launch {
             val activeUserId = currentUserId
@@ -240,6 +241,7 @@ class TransactionViewModel @Inject constructor(
             val transaction = TransactionEntity(
                 amount = amount,
                 transactionType = transactionType,
+                date = date,
                 note = note,
                 categoryId = categoryId,
                 userId = activeUserId

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,11 +19,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -33,6 +37,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,8 +55,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
-import com.bipul.fintrack.screens.category.CategoryViewModel
 import com.bipul.fintrack.data.local.session.SessionManager
+import com.bipul.fintrack.screens.category.CategoryViewModel
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,6 +111,18 @@ fun AddTransactionScreen(
 
     var categoryExpanded by remember {
         mutableStateOf(false)
+    }
+
+    var selectedDate by remember {
+        mutableStateOf(System.currentTimeMillis())
+    }
+
+    var showDatePicker by remember {
+        mutableStateOf(false)
+    }
+
+    val dateText = remember(selectedDate) {
+        SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date(selectedDate))
     }
 
     val expenseCategories = categories
@@ -554,6 +577,42 @@ fun AddTransactionScreen(
         }
 
         // ======================================
+        // TRANSACTION DATE
+        // ======================================
+
+        Text(
+            text = "Transaction Date",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colorScheme.onBackground
+        )
+
+        OutlinedButton(
+            onClick = {
+                showDatePicker = true
+            },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = colorScheme.onSurface
+            )
+        ) {
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = "Select Date",
+                modifier = Modifier.size(18.dp)
+            )
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Text(
+                text = "Date: $dateText",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        // ======================================
         // NOTE
         // ======================================
 
@@ -658,7 +717,8 @@ fun AddTransactionScreen(
                             transactionType = "Income",
                             note = note.trim(),
                             categoryId = categoryId,
-                            userId = currentUserId
+                            userId = currentUserId,
+                            date = selectedDate
                         )
 
                         Toast.makeText(
@@ -723,7 +783,8 @@ fun AddTransactionScreen(
                             transactionType = "Expense",
                             note = note.trim(),
                             categoryId = categoryId,
-                            userId = currentUserId
+                            userId = currentUserId,
+                            date = selectedDate
                         )
 
                         Toast.makeText(
@@ -756,7 +817,8 @@ fun AddTransactionScreen(
                         transactionType = "Expense",
                         note = note.trim(),
                         categoryId = categoryId,
-                        userId = currentUserId
+                        userId = currentUserId,
+                        date = selectedDate
                     )
                     Toast.makeText(
                         context,
@@ -790,5 +852,54 @@ fun AddTransactionScreen(
         Spacer(
             modifier = Modifier.height(8.dp)
         )
+    }
+
+    if (showDatePicker) {
+        val initialUtcMillis = remember(selectedDate) {
+            val localDate = Instant.ofEpochMilli(selectedDate)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+            localDate.atStartOfDay(ZoneId.of("UTC"))
+                .toInstant()
+                .toEpochMilli()
+        }
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = initialUtcMillis
+        )
+        DatePickerDialog(
+            onDismissRequest = {
+                showDatePicker = false
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val millis = datePickerState.selectedDateMillis
+                        if (millis != null) {
+                            val localDate = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneId.of("UTC"))
+                                .toLocalDate()
+                            val startOfDayLocal = localDate.atStartOfDay(ZoneId.systemDefault())
+                                .toInstant()
+                                .toEpochMilli()
+                            selectedDate = startOfDayLocal
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
     }
 }
