@@ -1,12 +1,7 @@
-
 package com.bipul.fintrack.screens.transaction
 
+import android.widget.Toast
 import androidx.compose.foundation.background
-import com.bipul.fintrack.ui.theme.incomeColor
-import com.bipul.fintrack.ui.theme.incomeContainer
-import com.bipul.fintrack.ui.theme.expenseColor
-import com.bipul.fintrack.ui.theme.expenseContainer
-import com.bipul.fintrack.ui.theme.isDark
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,36 +15,41 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberDateRangePickerState
-import com.bipul.fintrack.navigation.AppBottomBar
-import com.bipul.fintrack.navigation.AppRoutes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -59,7 +59,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,7 +69,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.bipul.fintrack.data.local.entity.CategoryEntity
 import com.bipul.fintrack.data.local.entity.TransactionEntity
+import com.bipul.fintrack.navigation.AppRoutes
 import com.bipul.fintrack.screens.category.CategoryViewModel
+import com.bipul.fintrack.ui.theme.expenseColor
+import com.bipul.fintrack.ui.theme.expenseContainer
+import com.bipul.fintrack.ui.theme.incomeColor
+import com.bipul.fintrack.ui.theme.incomeContainer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -97,6 +104,10 @@ fun TransactionScreen(
     val selectedCategoryId by viewModel.categoryId.collectAsState()
 
     var transactionToDelete by remember {
+        mutableStateOf<TransactionEntity?>(null)
+    }
+
+    var transactionToEdit by remember {
         mutableStateOf<TransactionEntity?>(null)
     }
 
@@ -168,6 +179,9 @@ fun TransactionScreen(
             TransactionList(
                 transactions = transactions,
                 categoryMap = categoryMap,
+                onEdit = { transaction ->
+                    transactionToEdit = transaction
+                },
                 onDelete = { transaction ->
                     transactionToDelete = transaction
                 },
@@ -181,7 +195,6 @@ fun TransactionScreen(
     }
 
     transactionToDelete?.let { transaction ->
-
         AlertDialog(
             onDismissRequest = {
                 transactionToDelete = null
@@ -190,9 +203,7 @@ fun TransactionScreen(
                 Text("Delete Transaction?")
             },
             text = {
-                Text(
-                    "Are you sure you want to delete this transaction?"
-                )
+                Text("Are you sure you want to delete this transaction?")
             },
             confirmButton = {
                 TextButton(
@@ -217,6 +228,218 @@ fun TransactionScreen(
                 }
             }
         )
+    }
+
+    transactionToEdit?.let { transaction ->
+        EditTransactionDialog(
+            transaction = transaction,
+            categories = categories,
+            onDismiss = {
+                transactionToEdit = null
+            },
+            onConfirm = { amount, type, categoryId, note, date ->
+                viewModel.updateTransaction(
+                    transaction.copy(
+                        amount = amount,
+                        transactionType = type,
+                        categoryId = categoryId,
+                        note = note,
+                        date = date
+                    )
+                )
+                transactionToEdit = null
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditTransactionDialog(
+    transaction: TransactionEntity,
+    categories: List<CategoryEntity>,
+    onDismiss: () -> Unit,
+    onConfirm: (amount: Double, type: String, categoryId: Long?, note: String, date: Long) -> Unit
+) {
+    val context = LocalContext.current
+    val colorScheme = MaterialTheme.colorScheme
+
+    var amountText by remember(transaction) { mutableStateOf(transaction.amount.toString()) }
+    var transactionType by remember(transaction) { mutableStateOf(transaction.transactionType) }
+    var selectedCategoryId by remember(transaction) { mutableStateOf(transaction.categoryId) }
+    var selectedCategoryName by remember(transaction) {
+        mutableStateOf(categories.find { it.categoryId == transaction.categoryId }?.name ?: "")
+    }
+    var noteText by remember(transaction) { mutableStateOf(transaction.note) }
+    var selectedDate by remember(transaction) { mutableStateOf(transaction.date) }
+
+    var categoryExpanded by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val filteredCategories = categories.filter {
+        it.type.equals(transactionType, ignoreCase = true)
+    }
+
+    val expenseColor = Color(0xFFC95757)
+    val incomeColor = Color(0xFF3F8F5B)
+
+    val dateText = remember(selectedDate) {
+        SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date(selectedDate))
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Edit Transaction") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Type selector
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            transactionType = "Expense"
+                            selectedCategoryName = ""
+                            selectedCategoryId = null
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (transactionType.equals("Expense", ignoreCase = true)) expenseColor else colorScheme.surfaceVariant,
+                            contentColor = if (transactionType.equals("Expense", ignoreCase = true)) Color.White else colorScheme.onSurfaceVariant
+                        )
+                    ) {
+                        Text("Expense")
+                    }
+
+                    Button(
+                        onClick = {
+                            transactionType = "Income"
+                            selectedCategoryName = ""
+                            selectedCategoryId = null
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (transactionType.equals("Income", ignoreCase = true)) incomeColor else colorScheme.surfaceVariant,
+                            contentColor = if (transactionType.equals("Income", ignoreCase = true)) Color.White else colorScheme.onSurfaceVariant
+                        )
+                    ) {
+                        Text("Income")
+                    }
+                }
+
+                // Amount
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it },
+                    label = { Text("Amount") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Category
+                ExposedDropdownMenuBox(
+                    expanded = categoryExpanded,
+                    onExpandedChange = { categoryExpanded = !categoryExpanded },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = selectedCategoryName.ifBlank { "Select Category" },
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Category") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = categoryExpanded,
+                        onDismissRequest = { categoryExpanded = false }
+                    ) {
+                        filteredCategories.forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text(category.name) },
+                                onClick = {
+                                    selectedCategoryName = category.name
+                                    selectedCategoryId = category.categoryId
+                                    categoryExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Date Picker Button
+                OutlinedButton(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(imageVector = Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "Date: $dateText")
+                }
+
+                // Note
+                OutlinedTextField(
+                    value = noteText,
+                    onValueChange = { noteText = it },
+                    label = { Text("Note") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val parsedAmount = amountText.toDoubleOrNull()
+                    if (parsedAmount == null || parsedAmount <= 0.0) {
+                        Toast.makeText(context, "Please enter a valid amount", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    onConfirm(parsedAmount, transactionType, selectedCategoryId, noteText.trim(), selectedDate)
+                }
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedDate)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val millis = datePickerState.selectedDateMillis
+                        if (millis != null) {
+                            selectedDate = millis
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
     }
 }
 
@@ -559,6 +782,7 @@ fun SummaryItem(
 fun TransactionList(
     transactions: List<TransactionEntity>,
     categoryMap: Map<Long, CategoryEntity>,
+    onEdit: (TransactionEntity) -> Unit,
     onDelete: (TransactionEntity) -> Unit,
     isDark: Boolean
 ) {
@@ -591,6 +815,9 @@ fun TransactionList(
                     category = transaction.categoryId?.let {
                         categoryMap[it]
                     },
+                    onEdit = {
+                        onEdit(transaction)
+                    },
                     onDelete = {
                         onDelete(transaction)
                     },
@@ -607,6 +834,7 @@ fun TransactionList(
 fun TransactionCard(
     transaction: TransactionEntity,
     category: CategoryEntity?,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
     isDark: Boolean
 ) {
@@ -708,6 +936,26 @@ fun TransactionCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
+                OutlinedButton(
+                    onClick = onEdit,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Edit",
+                        modifier = Modifier.size(18.dp)
+                    )
+
+                    Spacer(Modifier.width(6.dp))
+
+                    Text(
+                        text = "Edit",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Spacer(Modifier.width(8.dp))
+
                 OutlinedButton(
                     onClick = onDelete,
                     shape = RoundedCornerShape(12.dp),
