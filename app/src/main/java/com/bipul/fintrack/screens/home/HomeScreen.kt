@@ -1,12 +1,7 @@
 package com.bipul.fintrack.screens.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import com.bipul.fintrack.ui.theme.incomeColor
-import com.bipul.fintrack.ui.theme.incomeContainer
-import com.bipul.fintrack.ui.theme.expenseColor
-import com.bipul.fintrack.ui.theme.expenseContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,12 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Remove
@@ -45,36 +38,30 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
-import coil.compose.AsyncImage
 import com.bipul.fintrack.data.local.entity.CategoryEntity
 import com.bipul.fintrack.data.local.entity.TransactionEntity
 import com.bipul.fintrack.navigation.AppRoutes
-import com.bipul.fintrack.screens.auth.UserViewModel
 import com.bipul.fintrack.screens.category.CategoryViewModel
 import com.bipul.fintrack.screens.transaction.TransactionViewModel
-import java.io.File
+import com.bipul.fintrack.ui.theme.expenseColor
+import com.bipul.fintrack.ui.theme.expenseContainer
+import com.bipul.fintrack.ui.theme.incomeColor
+import com.bipul.fintrack.ui.theme.incomeContainer
 import java.util.Calendar
 
 @Composable
 fun HomeScreen(
     navController: NavHostController,
     viewModel: TransactionViewModel = hiltViewModel(),
-    homeViewModel: HomeViewModel = hiltViewModel(),
-    userViewModel: UserViewModel = hiltViewModel()
+    homeViewModel: HomeViewModel = hiltViewModel()
 ) {
 
     val userName by homeViewModel.userName.collectAsState(
@@ -93,8 +80,6 @@ fun HomeScreen(
         initial = emptyList()
     )
 
-    val currentUser by userViewModel.currentUser.collectAsState(initial = null)
-
     val totalBalance = financialSummary.lifetimeIncome - financialSummary.lifetimeExpense
     val monthlyIncome = financialSummary.monthlyIncome
     val monthlyExpense = financialSummary.monthlyExpense
@@ -109,79 +94,77 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
 
-            item {
-                HomeHeader(
-                    userName = userName,
-                    profileImagePath = currentUser?.profileImagePath,
-                    onProfileClick = {
-                        navController.navigate(AppRoutes.Profile.route)
-                    }
-                )
-            }
-
-            item {
-                TotalBalanceCard(
-                    balance = totalBalance
-                )
-            }
-
-            item {
-                IncomeExpenseSection(
-                    income = monthlyIncome,
-                    expense = monthlyExpense
-                )
-            }
-
-            item {
-                QuickActionsSection(
-                    onIncomeClick = {
-                        navController.navigate(AppRoutes.AddTransaction.createRoute("Income"))
-                    },
-                    onExpenseClick = {
-                        navController.navigate(AppRoutes.AddTransaction.createRoute("Expense"))
-                    }
-                )
-            }
-
-            item {
-                AnalyticsHomeCard(
-                    onAnalyticsClick = {
-                        navController.navigate(AppRoutes.Analytics.route)
-                    }
-                )
-            }
-
-            item {
-                FixedBillsHomeSection(navController = navController)
-            }
-
-            item {
-
-                MonthlySummarySection(
-                    totalIncome = monthlyIncome,
-                    totalExpense = monthlyExpense,
-                    totalTransactions = totalTransactions,
-                    incomeProgress = incomeProgress,
-                    expenseProgress = expenseProgress
-                )
-
-                Spacer(
-                    modifier = Modifier.height(16.dp)
-                )
-
-                RecentTransactionsSection(
-                    transactions = allTransactions,
-                    categoryMap = categories.associateBy { it.categoryId }
-                )
-            }
+        item {
+            HomeHeader(
+                userName = userName,
+                onNotificationClick = {
+                    navController.navigate(AppRoutes.Settings.route)
+                }
+            )
         }
+
+        item {
+            TotalBalanceCard(
+                balance = totalBalance
+            )
+        }
+
+        item {
+            IncomeExpenseSection(
+                income = monthlyIncome,
+                expense = monthlyExpense
+            )
+        }
+
+        item {
+            QuickActionsSection(
+                onIncomeClick = {
+                    navController.navigate(AppRoutes.AddTransaction.createRoute("Income"))
+                },
+                onExpenseClick = {
+                    navController.navigate(AppRoutes.AddTransaction.createRoute("Expense"))
+                }
+            )
+        }
+
+        item {
+            AnalyticsHomeCard(
+                onAnalyticsClick = {
+                    navController.navigate(AppRoutes.Analytics.route)
+                }
+            )
+        }
+
+        item {
+            FixedBillsHomeSection(navController = navController)
+        }
+
+        item {
+
+            MonthlySummarySection(
+                totalIncome = monthlyIncome,
+                totalExpense = monthlyExpense,
+                totalTransactions = totalTransactions,
+                incomeProgress = incomeProgress,
+                expenseProgress = expenseProgress
+            )
+
+            Spacer(
+                modifier = Modifier.height(16.dp)
+            )
+
+            RecentTransactionsSection(
+                transactions = allTransactions,
+                categoryMap = categories.associateBy { it.categoryId }
+            )
+        }
+    }
 }
 
 @Composable
 fun HomeHeader(
     userName: String,
-    profileImagePath: String?,
-    onProfileClick: () -> Unit
+    onNotificationClick: () -> Unit
 ) {
     val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
 
@@ -194,8 +177,8 @@ fun HomeHeader(
 
     val greetingColor = MaterialTheme.colorScheme.onSurfaceVariant
     val nameColor = MaterialTheme.colorScheme.onBackground
-    val profileBackground = MaterialTheme.colorScheme.primaryContainer
-    val profileIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val notificationBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val notificationIconColor = MaterialTheme.colorScheme.primary
 
     Row(
         modifier = Modifier
@@ -222,36 +205,22 @@ fun HomeHeader(
             )
         }
 
-        // Circular passport-style profile picture crop
         IconButton(
-            onClick = onProfileClick,
+            onClick = onNotificationClick,
             modifier = Modifier
                 .size(48.dp)
                 .background(
-                    color = profileBackground,
+                    color = notificationBackground,
                     shape = CircleShape
                 )
-                .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), CircleShape)
                 .clip(CircleShape)
         ) {
-            val imageFile = profileImagePath?.let { File(it) }
-
-            if (imageFile != null && imageFile.exists()) {
-                AsyncImage(
-                    model = imageFile,
-                    contentDescription = "Profile Picture",
-                    contentScale = ContentScale.Crop, // Circular crop
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CircleShape)
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = "Default Profile",
-                    tint = profileIconColor
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.Notifications,
+                contentDescription = "Notifications",
+                tint = notificationIconColor,
+                modifier = Modifier.size(24.dp)
+            )
         }
     }
 }
