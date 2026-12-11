@@ -26,21 +26,48 @@ class CategoryViewModel @Inject constructor(
 
     fun addCategory(
         name: String,
-        type: String
+        type: String,
+        onResult: ((Boolean, String) -> Unit)? = null
     ) {
         viewModelScope.launch {
             val normalizedName = name.trim()
-            if (normalizedName.isEmpty()) return@launch
+            if (normalizedName.isEmpty()) {
+                onResult?.invoke(false, "Category name cannot be empty")
+                return@launch
+            }
 
             val activeUserId = sessionManager.getUserId()
-            if (activeUserId <= 0L) return@launch
+            if (activeUserId <= 0L) {
+                onResult?.invoke(false, "User session not found")
+                return@launch
+            }
+
+            // Case-insensitive duplicate check for active user's custom categories
+            val existingCategories = repository.getAllCategoriesOnce()
+            val isDuplicate = existingCategories.any {
+                it.systemCategoryKey == null &&
+                        it.userId == activeUserId &&
+                        it.name.equals(normalizedName, ignoreCase = true) &&
+                        it.type.equals(type, ignoreCase = true)
+            }
+
+            if (isDuplicate) {
+                onResult?.invoke(false, "A category named '$normalizedName' already exists")
+                return@launch
+            }
 
             val category = CategoryEntity(
                 name = normalizedName,
                 type = type
             )
 
-            runCatching { repository.insertCategory(category) }
+            runCatching {
+                repository.insertCategory(category)
+            }.onSuccess {
+                onResult?.invoke(true, "Category added successfully")
+            }.onFailure { e ->
+                onResult?.invoke(false, e.localizedMessage ?: "Failed to add category")
+            }
         }
     }
 
