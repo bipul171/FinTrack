@@ -1,4 +1,3 @@
-
 package com.bipul.fintrack.data.local.dao
 
 import androidx.room.Dao
@@ -6,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import com.bipul.fintrack.data.local.entity.UserEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface UserDao {
@@ -61,6 +61,14 @@ interface UserDao {
         LIMIT 1
     """)
     suspend fun getUserById(userId: Long): UserEntity?
+
+    // Observe user by ID reactively
+    @Query("""
+        SELECT * FROM users
+        WHERE userId = :userId
+        LIMIT 1
+    """)
+    fun observeUserById(userId: Long): Flow<UserEntity?>
 
     // Verify username and email belong to the same account
     @Query("""

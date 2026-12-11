@@ -210,20 +210,19 @@ fun HomeHeader(
         ) {
             Text(
                 text = greeting,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.titleMedium,
                 color = greetingColor
             )
 
             Text(
                 text = userName,
-                fontSize = 25.sp,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = nameColor
             )
         }
 
-        // প্রোফাইল পিকচার পাসপোর্ট সাইজের মতো গোল (Circular Crop) দেখানোর জন্য ContentScale.Crop ব্যবহার করা হয়েছে
+        // Circular passport-style profile picture crop
         IconButton(
             onClick = onProfileClick,
             modifier = Modifier
@@ -241,7 +240,7 @@ fun HomeHeader(
                 AsyncImage(
                     model = imageFile,
                     contentDescription = "Profile Picture",
-                    contentScale = ContentScale.Crop, // পাসপোর্ট সাইজের মতো পারফেক্ট গোল ক্রপ
+                    contentScale = ContentScale.Crop, // Circular crop
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(CircleShape)

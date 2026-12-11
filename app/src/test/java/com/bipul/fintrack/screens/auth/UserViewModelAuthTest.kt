@@ -62,6 +62,10 @@ class FakeUserDao : UserDao {
         return users.find { it.userId == userId }
     }
 
+    override fun observeUserById(userId: Long): kotlinx.coroutines.flow.Flow<UserEntity?> {
+        return kotlinx.coroutines.flow.flowOf(users.find { it.userId == userId })
+    }
+
     override suspend fun findUserByUsernameAndEmail(username: String, email: String): UserEntity? {
         return users.find { it.username.equals(username, ignoreCase = true) && it.email.equals(email, ignoreCase = true) }
     }

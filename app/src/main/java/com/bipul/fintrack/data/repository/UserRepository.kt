@@ -1,8 +1,8 @@
-
 package com.bipul.fintrack.data.repository
 
 import com.bipul.fintrack.data.local.dao.UserDao
 import com.bipul.fintrack.data.local.entity.UserEntity
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 class UserRepository @Inject constructor(
@@ -30,6 +30,9 @@ class UserRepository @Inject constructor(
 
     suspend fun getUserById(userId: Long): UserEntity? =
         userDao.getUserById(userId)
+
+    fun observeUserById(userId: Long): Flow<UserEntity?> =
+        userDao.observeUserById(userId)
 
     suspend fun findUserByUsernameAndEmail(
         username: String,
