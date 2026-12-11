@@ -56,6 +56,7 @@ import com.bipul.fintrack.data.local.session.SessionManager
 @Composable
 fun AddTransactionScreen(
     navHostController: NavHostController,
+    initialType: String = "Expense",
     viewModel: TransactionViewModel = hiltViewModel()
 ) {
 
@@ -81,8 +82,8 @@ fun AddTransactionScreen(
         mutableStateOf("")
     }
 
-    var transactionType by remember {
-        mutableStateOf("Expense")
+    var transactionType by remember(initialType) {
+        mutableStateOf(if (initialType.equals("Income", ignoreCase = true)) "Income" else "Expense")
     }
 
     var selectedCategory by remember {

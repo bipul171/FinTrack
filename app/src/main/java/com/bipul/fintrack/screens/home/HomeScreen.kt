@@ -1,6 +1,5 @@
 package com.bipul.fintrack.screens.home
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,34 +22,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -91,14 +81,6 @@ fun HomeScreen(
         initial = "User"
     )
 
-    var showIncomeDialog by remember {
-        mutableStateOf(false)
-    }
-
-    var showExpenseDialog by remember {
-        mutableStateOf(false)
-    }
-
     val allTransactions by viewModel.transactions.collectAsState(
         initial = emptyList()
     )
@@ -119,8 +101,6 @@ fun HomeScreen(
     val totalTransactions = financialSummary.monthlyTransactionCount
     val incomeProgress = financialSummary.incomeProgress
     val expenseProgress = financialSummary.expenseProgress
-
-    val context = LocalContext.current
 
     LazyColumn(
         modifier = Modifier
@@ -155,10 +135,18 @@ fun HomeScreen(
             item {
                 QuickActionsSection(
                     onIncomeClick = {
-                        showIncomeDialog = true
+                        navController.navigate(AppRoutes.AddTransaction.createRoute("Income"))
                     },
                     onExpenseClick = {
-                        showExpenseDialog = true
+                        navController.navigate(AppRoutes.AddTransaction.createRoute("Expense"))
+                    }
+                )
+            }
+
+            item {
+                AnalyticsHomeCard(
+                    onAnalyticsClick = {
+                        navController.navigate(AppRoutes.Analytics.route)
                     }
                 )
             }
@@ -187,46 +175,6 @@ fun HomeScreen(
                 )
             }
         }
-
-    // Income Dialog
-    if (showIncomeDialog) {
-        AmountDialog(
-            title = "Add Income",
-            confirmText = "Add Income",
-            onDismiss = {
-                showIncomeDialog = false
-            },
-            onConfirm = { amount ->
-                viewModel.addTransaction(
-                    amount = amount,
-                    transactionType = "Income",
-                    note = "Quick Income"
-                )
-                showIncomeDialog = false
-                Toast.makeText(context, "Income added successfully", Toast.LENGTH_SHORT).show()
-            }
-        )
-    }
-
-    // Expense Dialog
-    if (showExpenseDialog) {
-        ExpenseDialog(
-            categories = categories,
-            onDismiss = {
-                showExpenseDialog = false
-            },
-            onConfirm = { amount, categoryId ->
-                viewModel.addTransaction(
-                    amount = amount,
-                    transactionType = "Expense",
-                    note = "Quick Expense",
-                    categoryId = categoryId
-                )
-                showExpenseDialog = false
-                Toast.makeText(context, "Expense added successfully", Toast.LENGTH_SHORT).show()
-            }
-        )
-    }
 }
 
 @Composable
@@ -477,131 +425,6 @@ fun QuickActionsSection(
             }
         }
     }
-}
-
-@Composable
-fun AmountDialog(
-    title: String,
-    confirmText: String,
-    onDismiss: () -> Unit,
-    onConfirm: (Double) -> Unit
-) {
-    var amountText by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = {
-            OutlinedTextField(
-                value = amountText,
-                onValueChange = { amountText = it },
-                label = { Text(text = "Amount") },
-                singleLine = true
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val amount = amountText.toDoubleOrNull()
-                    if (amount != null && amount > 0) {
-                        onConfirm(amount)
-                    }
-                }
-            ) {
-                Text(text = confirmText)
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
-                Text(text = "Cancel")
-            }
-        }
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ExpenseDialog(
-    categories: List<CategoryEntity>,
-    onDismiss: () -> Unit,
-    onConfirm: (Double, Long) -> Unit
-) {
-    var amountText by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("") }
-    var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
-    var categoryExpanded by remember { mutableStateOf(false) }
-
-    val expenseCategories = categories.filter {
-        it.type.equals("Expense", ignoreCase = true)
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = "Add Expense") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
-                    label = { Text(text = "Amount") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                ExposedDropdownMenuBox(
-                    expanded = categoryExpanded,
-                    onExpandedChange = { categoryExpanded = !categoryExpanded }
-                ) {
-                    OutlinedTextField(
-                        value = selectedCategory,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(text = "Category") },
-                        placeholder = { Text(text = "Select category") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor()
-                    )
-
-                    ExposedDropdownMenu(
-                        expanded = categoryExpanded,
-                        onDismissRequest = { categoryExpanded = false }
-                    ) {
-                        expenseCategories.forEach { category ->
-                            DropdownMenuItem(
-                                text = { Text(text = category.name) },
-                                onClick = {
-                                    selectedCategory = category.name
-                                    selectedCategoryId = category.categoryId
-                                    categoryExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val amount = amountText.toDoubleOrNull()
-                    if (amount != null && amount > 0 && selectedCategoryId != null) {
-                        onConfirm(amount, selectedCategoryId!!)
-                    }
-                }
-            ) {
-                Text(text = "Add Expense")
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
-                Text(text = "Cancel")
-            }
-        }
-    )
 }
 
 @Composable
@@ -985,6 +808,80 @@ fun FixedBillsHomeSection(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun AnalyticsHomeCard(
+    onAnalyticsClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .clickable(onClick = onAnalyticsClick),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = colors.surfaceVariant.copy(alpha = 0.45f)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(
+                            color = colors.primary.copy(alpha = 0.15f),
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PieChart,
+                        contentDescription = "Analytics",
+                        tint = colors.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                Column {
+                    Text(
+                        text = "Analytics",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface
+                    )
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
+                    Text(
+                        text = "View your category expense breakdown",
+                        fontSize = 13.sp,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+            }
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = "Open Analytics",
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }

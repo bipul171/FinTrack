@@ -9,9 +9,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.navArgument
 import com.bipul.fintrack.data.local.preferences.BiometricPreferences
 import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.screens.analytics.AnalyticsScreen
@@ -181,9 +183,19 @@ fun WelcomeNavGraph(
                 )
             }
 
-            composable(AppRoutes.AddTransaction.route) {
+            composable(
+                route = AppRoutes.AddTransaction.route,
+                arguments = listOf(
+                    navArgument("type") {
+                        type = NavType.StringType
+                        defaultValue = "Expense"
+                    }
+                )
+            ) { backStackEntry ->
+                val initialType = backStackEntry.arguments?.getString("type") ?: "Expense"
                 AddTransactionScreen(
-                    navHostController = navController
+                    navHostController = navController,
+                    initialType = initialType
                 )
             }
 

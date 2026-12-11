@@ -23,7 +23,12 @@ sealed class AppRoutes(val route: String) {
 
     object Budget : AppRoutes(route = "Budget")
 
-    object AddTransaction : AppRoutes(route = "add_transaction")
+    object AddTransaction : AppRoutes(route = "add_transaction?type={type}") {
+        fun createRoute(type: String = "Expense"): String {
+            val normalizedType = if (type.equals("Income", ignoreCase = true)) "Income" else "Expense"
+            return "add_transaction?type=$normalizedType"
+        }
+    }
 
     object AddBudget : AppRoutes(route = "add_budget")
 
