@@ -20,6 +20,7 @@ interface CategoryDao {
         UPDATE categories
         SET name = :name,
             type = :type,
+            syncStatus = 'PENDING',
             updatedAt = :updateTime
         WHERE categoryId = :categoryId
           AND systemCategoryKey IS NULL
@@ -32,6 +33,64 @@ interface CategoryDao {
         name: String,
         type: String,
         updateTime: Long = System.currentTimeMillis()
+    ): Int
+
+    @Query("""
+        UPDATE categories
+        SET isDeleted = 1,
+            syncStatus = 'PENDING',
+            updatedAt = :updateTime
+        WHERE categoryId = :categoryId
+          AND systemCategoryKey IS NULL
+          AND userId = :userId
+          AND :userId > 0
+    """)
+    suspend fun softDeleteCustomCategory(
+        categoryId: Long,
+        userId: Long,
+        updateTime: Long = System.currentTimeMillis()
+    ): Int
+
+    @Query("""
+        UPDATE categories
+        SET isDeleted = 1,
+            syncStatus = 'SYNCED',
+            updatedAt = :remoteUpdatedAt,
+            firestoreId = CASE WHEN firestoreId IS NULL OR firestoreId = '' THEN :remoteFirestoreId ELSE firestoreId END
+        WHERE categoryId = :categoryId
+          AND userId = :userId
+          AND :userId > 0
+          AND systemCategoryKey IS NULL
+          AND updatedAt < :remoteUpdatedAt
+    """)
+    suspend fun applyRemoteCategoryTombstone(
+        categoryId: Long,
+        userId: Long,
+        remoteFirestoreId: String,
+        remoteUpdatedAt: Long
+    ): Int
+
+    @Query("""
+        UPDATE categories
+        SET name = :name,
+            type = :type,
+            isDeleted = 0,
+            syncStatus = 'SYNCED',
+            updatedAt = :remoteUpdatedAt,
+            firestoreId = CASE WHEN firestoreId IS NULL OR firestoreId = '' THEN :remoteFirestoreId ELSE firestoreId END
+        WHERE categoryId = :categoryId
+          AND userId = :userId
+          AND :userId > 0
+          AND systemCategoryKey IS NULL
+          AND updatedAt < :remoteUpdatedAt
+    """)
+    suspend fun applyRemoteActiveCategoryUpdate(
+        categoryId: Long,
+        userId: Long,
+        name: String,
+        type: String,
+        remoteFirestoreId: String,
+        remoteUpdatedAt: Long
     ): Int
 
     @Query("""
@@ -48,16 +107,18 @@ interface CategoryDao {
 
     @Query("""
         SELECT * FROM categories
-        WHERE (systemCategoryKey IN ('SYSTEM_FOOD', 'SYSTEM_TRANSPORT', 'SYSTEM_ENTERTAINMENT', 'SYSTEM_SHOPPING', 'SYSTEM_BILLS', 'SYSTEM_OTHERS'))
-           OR (systemCategoryKey IS NULL AND userId = :userId AND :userId > 0)
+        WHERE (isDeleted = 0 OR isDeleted IS NULL)
+          AND ((systemCategoryKey IN ('SYSTEM_FOOD', 'SYSTEM_TRANSPORT', 'SYSTEM_ENTERTAINMENT', 'SYSTEM_SHOPPING', 'SYSTEM_BILLS', 'SYSTEM_OTHERS'))
+           OR  (systemCategoryKey IS NULL AND userId = :userId AND :userId > 0))
         ORDER BY name ASC
     """)
     fun getAllCategories(userId: Long): Flow<List<CategoryEntity>>
 
     @Query("""
         SELECT * FROM categories
-        WHERE (systemCategoryKey IN ('SYSTEM_FOOD', 'SYSTEM_TRANSPORT', 'SYSTEM_ENTERTAINMENT', 'SYSTEM_SHOPPING', 'SYSTEM_BILLS', 'SYSTEM_OTHERS'))
-           OR (systemCategoryKey IS NULL AND userId = :userId AND :userId > 0)
+        WHERE (isDeleted = 0 OR isDeleted IS NULL)
+          AND ((systemCategoryKey IN ('SYSTEM_FOOD', 'SYSTEM_TRANSPORT', 'SYSTEM_ENTERTAINMENT', 'SYSTEM_SHOPPING', 'SYSTEM_BILLS', 'SYSTEM_OTHERS'))
+           OR  (systemCategoryKey IS NULL AND userId = :userId AND :userId > 0))
         ORDER BY name ASC
     """)
     suspend fun getAllCategoriesOnce(userId: Long): List<CategoryEntity>
@@ -65,6 +126,7 @@ interface CategoryDao {
     @Query("""
         SELECT * FROM categories
         WHERE type = :type
+          AND (isDeleted = 0 OR isDeleted IS NULL)
           AND ((systemCategoryKey IN ('SYSTEM_FOOD', 'SYSTEM_TRANSPORT', 'SYSTEM_ENTERTAINMENT', 'SYSTEM_SHOPPING', 'SYSTEM_BILLS', 'SYSTEM_OTHERS'))
            OR  (systemCategoryKey IS NULL AND userId = :userId AND :userId > 0))
         ORDER BY name ASC
@@ -74,6 +136,7 @@ interface CategoryDao {
     @Query("""
         SELECT * FROM categories
         WHERE systemCategoryKey IN ('SYSTEM_FOOD', 'SYSTEM_TRANSPORT', 'SYSTEM_ENTERTAINMENT', 'SYSTEM_SHOPPING', 'SYSTEM_BILLS', 'SYSTEM_OTHERS')
+          AND (isDeleted = 0 OR isDeleted IS NULL)
         ORDER BY name ASC
     """)
     fun getSystemCategoriesOnly(): Flow<List<CategoryEntity>>
@@ -82,6 +145,7 @@ interface CategoryDao {
         SELECT * FROM categories
         WHERE type = :type
           AND systemCategoryKey IN ('SYSTEM_FOOD', 'SYSTEM_TRANSPORT', 'SYSTEM_ENTERTAINMENT', 'SYSTEM_SHOPPING', 'SYSTEM_BILLS', 'SYSTEM_OTHERS')
+          AND (isDeleted = 0 OR isDeleted IS NULL)
         ORDER BY name ASC
     """)
     fun getSystemCategoriesByType(type: String): Flow<List<CategoryEntity>>
@@ -89,6 +153,7 @@ interface CategoryDao {
     @Query("""
         SELECT * FROM categories
         WHERE name = :name AND type = :type
+          AND (isDeleted = 0 OR isDeleted IS NULL)
           AND ((systemCategoryKey IS NULL AND userId = :userId AND :userId > 0)
            OR  (systemCategoryKey IN ('SYSTEM_FOOD', 'SYSTEM_TRANSPORT', 'SYSTEM_ENTERTAINMENT', 'SYSTEM_SHOPPING', 'SYSTEM_BILLS', 'SYSTEM_OTHERS')))
         ORDER BY (CASE WHEN (systemCategoryKey IS NULL AND userId = :userId AND :userId > 0) THEN 0 ELSE 1 END) ASC, categoryId ASC
@@ -96,11 +161,34 @@ interface CategoryDao {
     """)
     suspend fun getCategoryByNameAndType(name: String, type: String, userId: Long): CategoryEntity?
 
+    @Query("""
+        SELECT * FROM categories
+        WHERE name = :name
+          AND type = :type
+          AND userId = :userId
+          AND :userId > 0
+          AND systemCategoryKey IS NULL
+          AND (isDeleted = 0 OR isDeleted IS NULL)
+          AND (firestoreId IS NULL OR firestoreId = '' OR firestoreId = :remoteFirestoreId)
+    """)
+    suspend fun getCustomCategoriesByNameAndType(
+        name: String,
+        type: String,
+        userId: Long,
+        remoteFirestoreId: String
+    ): List<CategoryEntity>
+
     @Query("SELECT * FROM categories WHERE systemCategoryKey = :systemCategoryKey LIMIT 1")
     suspend fun getCategoryBySystemKey(systemCategoryKey: String): CategoryEntity?
 
-    @Query("SELECT * FROM categories WHERE firestoreId = :firestoreId LIMIT 1")
-    suspend fun getCategoryByFirestoreId(firestoreId: String): CategoryEntity?
+    @Query("""
+        SELECT * FROM categories
+        WHERE firestoreId = :firestoreId
+          AND ((systemCategoryKey IN ('SYSTEM_FOOD', 'SYSTEM_TRANSPORT', 'SYSTEM_ENTERTAINMENT', 'SYSTEM_SHOPPING', 'SYSTEM_BILLS', 'SYSTEM_OTHERS'))
+           OR  (systemCategoryKey IS NULL AND userId = :userId AND :userId > 0))
+        LIMIT 1
+    """)
+    suspend fun getCategoryByFirestoreId(firestoreId: String, userId: Long): CategoryEntity?
 
     @Query("""
         SELECT * FROM categories
@@ -110,4 +198,29 @@ interface CategoryDao {
         LIMIT 1
     """)
     suspend fun getCategoryById(categoryId: Long, userId: Long): CategoryEntity?
+
+    // Cloud Synchronization Queries
+    @Query("""
+        SELECT * FROM categories
+        WHERE userId = :userId
+          AND systemCategoryKey IS NULL
+          AND isSystem = 0
+          AND (syncStatus = 'PENDING' OR firestoreId = '' OR firestoreId IS NULL)
+    """)
+    suspend fun getPendingCategories(userId: Long): List<CategoryEntity>
+
+    @Query("""
+        UPDATE categories
+        SET syncStatus = 'SYNCED',
+            firestoreId = :firestoreId
+        WHERE categoryId = :categoryId
+          AND updatedAt = :syncTime
+    """)
+    suspend fun markCategorySynced(categoryId: Long, firestoreId: String, syncTime: Long): Int
+
+    @Query("UPDATE categories SET syncStatus = :syncStatus WHERE categoryId = :categoryId")
+    suspend fun updateCategorySyncStatus(categoryId: Long, syncStatus: String)
+
+    @Query("UPDATE categories SET firestoreId = :firestoreId WHERE categoryId = :categoryId AND (firestoreId = '' OR firestoreId IS NULL)")
+    suspend fun updateFirestoreIdIfBlank(categoryId: Long, firestoreId: String): Int
 }

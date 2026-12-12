@@ -58,6 +58,9 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
     sourceSets {
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
     }

@@ -16,6 +16,7 @@ import com.bipul.fintrack.data.local.database.MIGRATION_8_9
 import com.bipul.fintrack.data.local.database.MIGRATION_9_10
 import com.bipul.fintrack.data.local.database.MIGRATION_10_11
 import com.bipul.fintrack.data.local.database.MIGRATION_11_12
+import com.bipul.fintrack.data.local.database.MIGRATION_12_13
 import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.data.repository.BudgetRepository
 import com.bipul.fintrack.data.repository.CategoryRepository
@@ -51,7 +52,8 @@ object DatabaseModule {
                 MIGRATION_8_9,
                 MIGRATION_9_10,
                 MIGRATION_10_11,
-                MIGRATION_11_12
+                MIGRATION_11_12,
+                MIGRATION_12_13
             )
             .build()
     }
@@ -124,13 +126,18 @@ object DatabaseModule {
 
     // CATEGORY REPOSITORY
     @Provides
+    @Singleton
     fun provideCategoryRepository(
         categoryDao: CategoryDao,
-        sessionManager: SessionManager
+        sessionManager: SessionManager,
+        firebaseAuthRepository: com.bipul.fintrack.data.repository.FirebaseAuthRepository,
+        @ApplicationContext appContext: Context
     ): CategoryRepository {
         return CategoryRepository(
             categoryDao,
-            sessionManager
+            sessionManager,
+            firebaseAuthRepository,
+            appContext
         )
     }
 

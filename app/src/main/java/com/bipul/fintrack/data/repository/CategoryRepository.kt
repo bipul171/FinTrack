@@ -1,8 +1,11 @@
 package com.bipul.fintrack.data.repository
 
+import android.content.Context
 import com.bipul.fintrack.data.local.dao.CategoryDao
 import com.bipul.fintrack.data.local.entity.CategoryEntity
 import com.bipul.fintrack.data.local.session.SessionManager
+import com.bipul.fintrack.data.sync.SyncWorker
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -14,8 +17,18 @@ import javax.inject.Singleton
 @Singleton
 class CategoryRepository @Inject constructor(
     private val categoryDao: CategoryDao,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val firebaseAuthRepository: FirebaseAuthRepository,
+    @ApplicationContext private val appContext: Context
 ) {
+
+    private fun triggerSync() {
+        firebaseAuthRepository.currentFirebaseUid?.let { uid ->
+            if (uid.isNotBlank()) {
+                runCatching { SyncWorker.scheduleSync(appContext, uid) }
+            }
+        }
+    }
 
     fun getAllCategories(): Flow<List<CategoryEntity>> {
         return sessionManager.userId.flatMapLatest { userId ->
@@ -46,10 +59,15 @@ class CategoryRepository @Inject constructor(
         val customCategory = category.copy(
             systemCategoryKey = null,
             isSystem = false,
-            userId = activeUserId
+            userId = activeUserId,
+            isDeleted = false,
+            syncStatus = "PENDING",
+            updatedAt = System.currentTimeMillis()
         )
 
-        return categoryDao.insertCategory(customCategory)
+        val id = categoryDao.insertCategory(customCategory)
+        triggerSync()
+        return id
     }
 
     suspend fun updateCategory(category: CategoryEntity): Int {
@@ -62,12 +80,15 @@ class CategoryRepository @Inject constructor(
             throw SecurityException("System categories cannot be modified")
         }
 
-        return categoryDao.updateCustomCategory(
+        val rows = categoryDao.updateCustomCategory(
             categoryId = category.categoryId,
             userId = activeUserId,
             name = category.name,
-            type = category.type
+            type = category.type,
+            updateTime = System.currentTimeMillis()
         )
+        triggerSync()
+        return rows
     }
 
     suspend fun deleteCategory(category: CategoryEntity): Int {
@@ -80,7 +101,13 @@ class CategoryRepository @Inject constructor(
             throw SecurityException("System categories cannot be deleted")
         }
 
-        return categoryDao.deleteCustomCategory(category.categoryId, activeUserId)
+        val rows = categoryDao.softDeleteCustomCategory(
+            categoryId = category.categoryId,
+            userId = activeUserId,
+            updateTime = System.currentTimeMillis()
+        )
+        triggerSync()
+        return rows
     }
 
     suspend fun getAllCategoriesOnce(): List<CategoryEntity> {

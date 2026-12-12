@@ -5,5 +5,6 @@ data class CategoryDto(
     val name: String = "",
     val type: String = "",
     val isSystem: Boolean = true,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val isDeleted: Boolean = false
 )

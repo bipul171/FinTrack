@@ -1,5 +1,6 @@
 package com.bipul.fintrack.screens.category
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
@@ -71,35 +72,114 @@ class CategoryViewModel @Inject constructor(
         }
     }
 
+    fun updateCategory(
+        category: CategoryEntity,
+        newName: String,
+        newType: String,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val normalizedName = newName.trim()
+            if (normalizedName.isEmpty()) {
+                onResult(false, "Category name cannot be empty")
+                return@launch
+            }
+
+            val activeUserId = sessionManager.getUserId()
+            if (activeUserId <= 0L) {
+                onResult(false, "User session not found")
+                return@launch
+            }
+
+            if (category.systemCategoryKey != null || category.isSystem) {
+                onResult(false, "System categories cannot be edited")
+                return@launch
+            }
+
+            // Case-insensitive duplicate check excluding current category
+            val existingCategories = repository.getAllCategoriesOnce()
+            val isDuplicate = existingCategories.any {
+                it.categoryId != category.categoryId &&
+                        it.systemCategoryKey == null &&
+                        it.userId == activeUserId &&
+                        it.name.equals(normalizedName, ignoreCase = true) &&
+                        it.type.equals(newType, ignoreCase = true)
+            }
+
+            if (isDuplicate) {
+                onResult(false, "A category named '$normalizedName' already exists")
+                return@launch
+            }
+
+            val updatedCategory = category.copy(
+                name = normalizedName,
+                type = newType
+            )
+
+            runCatching {
+                repository.updateCategory(updatedCategory)
+            }.onSuccess { rows ->
+                if (rows > 0) {
+                    onResult(true, "Category updated successfully")
+                } else {
+                    onResult(false, "Failed to update category")
+                }
+            }.onFailure { e ->
+                onResult(false, e.localizedMessage ?: "Failed to update category")
+            }
+        }
+    }
+
     fun deleteCategory(
         category: CategoryEntity,
         onBlockedByBudget: (() -> Unit)? = null,
+        onError: ((String) -> Unit)? = null,
         onSuccess: (() -> Unit)? = null
     ) {
         viewModelScope.launch {
             val activeUserId = sessionManager.getUserId()
-            if (activeUserId <= 0L) return@launch
-
-            // Reject system categories
-            if (category.systemCategoryKey != null) return@launch
-
-            var deleted = false
-            database.withTransaction {
-                val hasActiveBudget = budgetDao.getAllBudgetsOnce(activeUserId)
-                    .any { it.categoryId == category.categoryId }
-
-                if (hasActiveBudget) {
-                    onBlockedByBudget?.invoke()
-                    return@withTransaction
-                }
-
-                val affectedRows = repository.deleteCategory(category)
-                if (affectedRows > 0) {
-                    deleted = true
-                }
+            if (activeUserId <= 0L) {
+                onError?.invoke("User session not found")
+                return@launch
             }
 
-            if (deleted) {
+            // Reject system categories
+            if (category.systemCategoryKey != null || category.isSystem) {
+                onError?.invoke("System categories cannot be deleted")
+                return@launch
+            }
+
+            var isBlockedByBudget = false
+            var deleted = false
+            var errorMessage: String? = null
+
+            runCatching {
+                database.withTransaction {
+                    val hasActiveBudget = budgetDao.getAllBudgetsOnce(activeUserId)
+                        .any { it.categoryId == category.categoryId && !it.isDeleted && it.amount > 0.0 }
+
+                    if (hasActiveBudget) {
+                        isBlockedByBudget = true
+                        return@withTransaction
+                    }
+
+                    val affectedRows = repository.deleteCategory(category)
+                    if (affectedRows > 0) {
+                        deleted = true
+                    } else {
+                        errorMessage = "Category could not be deleted"
+                    }
+                }
+            }.onFailure { e ->
+                Log.e("CategoryViewModel", "Failed to delete category '${category.name}'", e)
+                errorMessage = e.localizedMessage ?: "Failed to delete category"
+            }
+
+            if (errorMessage != null) {
+                onError?.invoke(errorMessage)
+            } else if (isBlockedByBudget) {
+                onBlockedByBudget?.invoke()
+            } else if (deleted) {
                 onSuccess?.invoke()
             }
         }

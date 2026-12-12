@@ -1,5 +1,6 @@
 package com.bipul.fintrack.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -23,7 +24,13 @@ data class CategoryEntity(
     val firestoreId: String? = null,
     val isSystem: Boolean = true,
     val userId: Long? = null,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+
+    // Tombstone & Sync Metadata
+    @ColumnInfo(defaultValue = "0")
+    val isDeleted: Boolean = false,
+    @ColumnInfo(defaultValue = "'SYNCED'")
+    val syncStatus: String = "PENDING"
 ) {
     companion object {
         val CANONICAL_SYSTEM_CATEGORIES = mapOf(

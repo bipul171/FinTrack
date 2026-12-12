@@ -8,7 +8,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -499,6 +498,108 @@ class FinTrackDatabaseMigrationTest {
                 // Expected behaviour: Unique index constraint rejects duplicate non-null key
                 assertNotNull(e.message)
             }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun testMigration12To13_addsIsDeletedAndSyncStatus_andPreservesData() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.deleteDatabase(testDbName)
+
+        val config = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(testDbName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(12) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL("""
+                        CREATE TABLE categories (
+                            categoryId INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            name TEXT NOT NULL,
+                            type TEXT NOT NULL,
+                            systemCategoryKey TEXT,
+                            firestoreId TEXT,
+                            isSystem INTEGER NOT NULL,
+                            userId INTEGER,
+                            updatedAt INTEGER NOT NULL
+                        )
+                    """.trimIndent())
+
+                    db.execSQL("""
+                        CREATE UNIQUE INDEX IF NOT EXISTS index_categories_systemCategoryKey
+                        ON categories(systemCategoryKey)
+                    """.trimIndent())
+                }
+
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+            })
+            .build()
+
+        val helper = FrameworkSQLiteOpenHelperFactory().create(config)
+        val db = helper.writableDatabase
+
+        try {
+            db.execSQL(
+                """
+                INSERT INTO categories (categoryId, name, type, systemCategoryKey, firestoreId, isSystem, userId, updatedAt)
+                VALUES (1, 'Food', 'Expense', 'SYSTEM_FOOD', 'cat_1_fs', 1, NULL, 1700000000000)
+                """.trimIndent()
+            )
+
+            db.execSQL(
+                """
+                INSERT INTO categories (categoryId, name, type, systemCategoryKey, firestoreId, isSystem, userId, updatedAt)
+                VALUES (10, 'Gym', 'Expense', NULL, 'cat_10_fs', 0, 5, 1700000500000)
+                """.trimIndent()
+            )
+
+            MIGRATION_12_13.migrate(db)
+
+            db.query("SELECT categoryId, name, type, isDeleted, syncStatus FROM categories WHERE categoryId = 1").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(1L, cursor.getLong(0))
+                assertEquals("Food", cursor.getString(1))
+                assertEquals("Expense", cursor.getString(2))
+                assertEquals(0, cursor.getInt(3))
+                assertEquals("SYNCED", cursor.getString(4))
+            }
+
+            db.query("SELECT categoryId, name, type, isDeleted, syncStatus FROM categories WHERE categoryId = 10").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(10L, cursor.getLong(0))
+                assertEquals("Gym", cursor.getString(1))
+                assertEquals("Expense", cursor.getString(2))
+                assertEquals(0, cursor.getInt(3))
+                assertEquals("SYNCED", cursor.getString(4))
+            }
+
+            // Verify PRAGMA metadata confirms isDeleted & syncStatus exist with NOT NULL & DEFAULT values
+            var isDeletedFound = false
+            var syncStatusFound = false
+
+            db.query("PRAGMA table_info('categories')").use { pragmaCursor ->
+                val nameIndex = pragmaCursor.getColumnIndexOrThrow("name")
+                val notNullIndex = pragmaCursor.getColumnIndexOrThrow("notnull")
+                val dfltValueIndex = pragmaCursor.getColumnIndexOrThrow("dflt_value")
+
+                while (pragmaCursor.moveToNext()) {
+                    val colName = pragmaCursor.getString(nameIndex)
+                    if (colName == "isDeleted") {
+                        isDeletedFound = true
+                        assertEquals(1, pragmaCursor.getInt(notNullIndex))
+                        assertEquals("0", pragmaCursor.getString(dfltValueIndex))
+                    }
+                    if (colName == "syncStatus") {
+                        syncStatusFound = true
+                        assertEquals(1, pragmaCursor.getInt(notNullIndex))
+                        assertEquals("'SYNCED'", pragmaCursor.getString(dfltValueIndex))
+                    }
+                }
+            }
+
+            assertTrue("isDeleted column must exist in SQLite metadata", isDeletedFound)
+            assertTrue("syncStatus column must exist in SQLite metadata", syncStatusFound)
         } finally {
             db.close()
         }

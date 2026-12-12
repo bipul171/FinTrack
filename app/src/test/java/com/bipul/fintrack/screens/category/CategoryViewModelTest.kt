@@ -7,6 +7,8 @@ import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.data.repository.CategoryRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -43,7 +45,15 @@ class CategoryViewModelTest {
         mockSessionManager = Mockito.mock(SessionManager::class.java)
         mockDatabase = Mockito.mock(FinTrackDatabase::class.java)
 
+        val directExecutor = java.util.concurrent.Executor { command -> command.run() }
+        whenever(mockDatabase.transactionExecutor).thenReturn(directExecutor)
+        whenever(mockDatabase.queryExecutor).thenReturn(directExecutor)
+
         whenever(mockSessionManager.getUserId()).thenReturn(1L)
+        whenever(mockRepository.getAllCategories()).thenReturn(flowOf(emptyList()))
+        runBlocking {
+            whenever(mockRepository.getAllCategoriesOnce()).thenReturn(emptyList())
+        }
 
         viewModel = CategoryViewModel(
             repository = mockRepository,
@@ -141,7 +151,6 @@ class CategoryViewModelTest {
 
     @Test
     fun addCategory_differentUserSameCategoryName_succeeds() = runTest {
-        // Active user is 1L, existing category belongs to User 2L
         val existing = listOf(
             CategoryEntity(categoryId = 10, name = "Gym", type = "Expense", isSystem = false, userId = 2L)
         )
@@ -159,5 +168,130 @@ class CategoryViewModelTest {
         assertTrue(resultSuccess)
         assertEquals("Category added successfully", resultMessage)
         verify(mockRepository).insertCategory(any())
+    }
+
+    @Test
+    fun updateCategory_validCustomCategory_succeeds() = runTest {
+        val category = CategoryEntity(categoryId = 10L, name = "Gym", type = "Expense", isSystem = false, userId = 1L)
+        whenever(mockRepository.getAllCategoriesOnce()).thenReturn(listOf(category))
+        whenever(mockRepository.updateCategory(any())).thenReturn(1)
+
+        var resultSuccess = false
+        var resultMessage = ""
+
+        viewModel.updateCategory(category, "Fitness", "Expense") { success, msg ->
+            resultSuccess = success
+            resultMessage = msg
+        }
+
+        assertTrue(resultSuccess)
+        assertEquals("Category updated successfully", resultMessage)
+        verify(mockRepository).updateCategory(any())
+    }
+
+    @Test
+    fun updateCategory_duplicateName_returnsErrorAndPreventsUpdate() = runTest {
+        val category1 = CategoryEntity(categoryId = 10L, name = "Gym", type = "Expense", isSystem = false, userId = 1L)
+        val category2 = CategoryEntity(categoryId = 11L, name = "Sports", type = "Expense", isSystem = false, userId = 1L)
+
+        whenever(mockRepository.getAllCategoriesOnce()).thenReturn(listOf(category1, category2))
+
+        var resultSuccess = true
+        var resultMessage = ""
+
+        viewModel.updateCategory(category1, "Sports", "Expense") { success, msg ->
+            resultSuccess = success
+            resultMessage = msg
+        }
+
+        assertFalse(resultSuccess)
+        assertTrue(resultMessage.contains("already exists"))
+        verify(mockRepository, never()).updateCategory(any())
+    }
+
+    @Test
+    fun updateCategory_systemCategory_returnsErrorAndPreventsUpdate() = runTest {
+        val systemCategory = CategoryEntity(categoryId = 1L, name = "Food", type = "Expense", isSystem = true, systemCategoryKey = "SYSTEM_FOOD")
+
+        var resultSuccess = true
+        var resultMessage = ""
+
+        viewModel.updateCategory(systemCategory, "Food & Dining", "Expense") { success, msg ->
+            resultSuccess = success
+            resultMessage = msg
+        }
+
+        assertFalse(resultSuccess)
+        assertTrue(resultMessage.contains("System categories cannot be edited"))
+        verify(mockRepository, never()).updateCategory(any())
+    }
+
+    @Test
+    fun deleteCategory_blockedByActiveBudget_invokesOnBlockedByBudget() = runTest {
+        val customCat = CategoryEntity(categoryId = 10L, name = "Gym", type = "Expense", isSystem = false, userId = 1L)
+        val activeBudget = com.bipul.fintrack.data.local.entity.BudgetEntity(
+            budgetId = 100L,
+            categoryId = 10L,
+            amount = 200.0,
+            month = "December 2026",
+            userId = 1L,
+            isDeleted = false
+        )
+
+        whenever(mockBudgetDao.getAllBudgetsOnce(1L)).thenReturn(listOf(activeBudget))
+
+        var blockedInvoked = false
+        var successInvoked = false
+
+        viewModel.deleteCategory(
+            category = customCat,
+            onBlockedByBudget = { blockedInvoked = true },
+            onSuccess = { successInvoked = true }
+        )
+
+        assertTrue(blockedInvoked)
+        assertFalse(successInvoked)
+        verify(mockRepository, never()).deleteCategory(any())
+    }
+
+    @Test
+    fun deleteCategory_noActiveBudget_invokesOnSuccess() = runTest {
+        val customCat = CategoryEntity(categoryId = 10L, name = "Gym", type = "Expense", isSystem = false, userId = 1L)
+
+        whenever(mockBudgetDao.getAllBudgetsOnce(1L)).thenReturn(emptyList())
+        whenever(mockRepository.deleteCategory(customCat)).thenReturn(1)
+
+        var blockedInvoked = false
+        var successInvoked = false
+
+        viewModel.deleteCategory(
+            category = customCat,
+            onBlockedByBudget = { blockedInvoked = true },
+            onSuccess = { successInvoked = true }
+        )
+
+        assertFalse(blockedInvoked)
+        assertTrue(successInvoked)
+        verify(mockRepository).deleteCategory(customCat)
+    }
+
+    @Test
+    fun deleteCategory_transactionFailure_invokesOnErrorWithoutRetryingOrSuccess() = runTest {
+        val customCat = CategoryEntity(categoryId = 10L, name = "Gym", type = "Expense", isSystem = false, userId = 1L)
+
+        whenever(mockBudgetDao.getAllBudgetsOnce(1L)).thenThrow(RuntimeException("Database disk I/O error"))
+
+        var errorMsg: String? = null
+        var successInvoked = false
+
+        viewModel.deleteCategory(
+            category = customCat,
+            onError = { msg -> errorMsg = msg },
+            onSuccess = { successInvoked = true }
+        )
+
+        assertFalse(successInvoked)
+        assertEquals("Database disk I/O error", errorMsg)
+        verify(mockRepository, never()).deleteCategory(any())
     }
 }

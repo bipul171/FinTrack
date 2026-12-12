@@ -51,7 +51,9 @@ class SyncWorker @AssistedInject constructor(
     private val recurringBillDao: RecurringBillDao
 ) : CoroutineWorker(appContext, workerParams) {
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    internal var syncDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
+
+    override suspend fun doWork(): Result = withContext(syncDispatcher) {
         Log.d("SyncWorker", "==================================================")
         Log.d("SyncWorker", "[START] SyncWorker doWork initiated")
 
@@ -140,39 +142,120 @@ class SyncWorker @AssistedInject constructor(
                 val remoteCatList = remoteCategoriesResult.getOrDefault(emptyList())
                 Log.d("SyncWorker", "[STEP 2] Downloaded ${remoteCatList.size} categories from Firestore")
                 for (remoteCat in remoteCatList) {
-                    val localCat = resolveCategory(remoteCat.firestoreId, remoteCat.name, remoteCat.type, localUserId)
+                    val remoteFirestoreId = remoteCat.firestoreId?.takeIf { it.isNotBlank() }
+                    if (remoteFirestoreId == null) {
+                        Log.w("SyncWorker", "[STEP 2] Skipping remote category '${remoteCat.name}' due to missing or blank firestoreId")
+                        continue
+                    }
+
+                    val localCat = resolveCategory(remoteFirestoreId, remoteCat.name, remoteCat.type, localUserId)
                     if (localCat == null) {
-                        Log.d("SyncWorker", "[STEP 2] Inserting new remote category '${remoteCat.name}' into Room...")
+                        Log.d("SyncWorker", "[STEP 2] Inserting remote category '${remoteCat.name}' (isDeleted=${remoteCat.isDeleted}) into Room...")
                         val newCustomCategory = CategoryEntity(
                             name = remoteCat.name,
                             type = remoteCat.type,
-                            firestoreId = remoteCat.firestoreId,
+                            firestoreId = remoteFirestoreId,
                             isSystem = false,
                             userId = localUserId,
                             systemCategoryKey = null,
-                            updatedAt = remoteCat.updatedAt
+                            updatedAt = remoteCat.updatedAt,
+                            isDeleted = remoteCat.isDeleted,
+                            syncStatus = "SYNCED"
                         )
                         categoryDao.insertCategory(newCustomCategory)
+                    } else if (remoteCat.isDeleted) {
+                        if (localCat.updatedAt < remoteCat.updatedAt) {
+                            val affectedRows = categoryDao.applyRemoteCategoryTombstone(
+                                categoryId = localCat.categoryId,
+                                userId = localUserId,
+                                remoteFirestoreId = remoteFirestoreId,
+                                remoteUpdatedAt = remoteCat.updatedAt
+                            )
+                            if (affectedRows > 0) {
+                                Log.d("SyncWorker", "[STEP 2] Atomically applied remote category deletion for '${remoteCat.name}'")
+                            } else {
+                                Log.w("SyncWorker", "[STEP 2] Soft-delete skipped for local category '${remoteCat.name}' (newer local edit or system category)")
+                            }
+                        }
+                    } else if (localCat.isDeleted) {
+                        if (remoteCat.updatedAt > localCat.updatedAt) {
+                            val affectedRows = categoryDao.applyRemoteActiveCategoryUpdate(
+                                categoryId = localCat.categoryId,
+                                userId = localUserId,
+                                name = remoteCat.name,
+                                type = remoteCat.type,
+                                remoteFirestoreId = remoteFirestoreId,
+                                remoteUpdatedAt = remoteCat.updatedAt
+                            )
+                            if (affectedRows > 0) {
+                                Log.d("SyncWorker", "[STEP 2] Resurrected local category '${remoteCat.name}' from newer remote active record")
+                            } else {
+                                Log.w("SyncWorker", "[STEP 2] Resurrect skipped for category '${remoteCat.name}' (newer local edit or conflict)")
+                            }
+                        } else {
+                            Log.d("SyncWorker", "[STEP 2] Ignored stale remote active record for deleted category '${localCat.name}'")
+                        }
+                    } else if (localCat.syncStatus != "PENDING") {
+                        if (remoteCat.updatedAt > localCat.updatedAt) {
+                            val affectedRows = categoryDao.applyRemoteActiveCategoryUpdate(
+                                categoryId = localCat.categoryId,
+                                userId = localUserId,
+                                name = remoteCat.name,
+                                type = remoteCat.type,
+                                remoteFirestoreId = remoteFirestoreId,
+                                remoteUpdatedAt = remoteCat.updatedAt
+                            )
+                            if (affectedRows > 0) {
+                                Log.d("SyncWorker", "[STEP 2] Updated local category '${remoteCat.name}' from newer remote active record")
+                            }
+                        }
                     }
                 }
             }
 
-            // Upload Local Custom Categories (Filter out system categories and ambiguous legacy categories)
-            val allLocalCategories = categoryDao.getAllCategoriesOnce(localUserId)
-            val customLocalCategories = allLocalCategories.filter {
-                it.systemCategoryKey == null && !it.isSystem && it.userId == localUserId
-            }
-            Log.d("SyncWorker", "[STEP 2] Found ${customLocalCategories.size} local custom categories")
+            // Upload Pending Local Custom Categories (including soft-deleted tombstones)
+            val pendingCategories = categoryDao.getPendingCategories(localUserId)
+            Log.d("SyncWorker", "[STEP 2] Found ${pendingCategories.size} pending local custom categories for upload")
 
-            for (cat in customLocalCategories) {
+            for (cat in pendingCategories) {
+                if (cat.systemCategoryKey != null || cat.isSystem || (cat.userId != null && cat.userId != localUserId)) continue
+
+                var firestoreId = cat.firestoreId?.takeIf { it.isNotBlank() }
+                if (firestoreId == null) {
+                    val newGeneratedId = UUID.randomUUID().toString()
+                    val updatedRows = categoryDao.updateFirestoreIdIfBlank(cat.categoryId, newGeneratedId)
+                    if (updatedRows > 0) {
+                        firestoreId = newGeneratedId
+                    } else {
+                        val reReadCat = categoryDao.getCategoryById(cat.categoryId, localUserId)
+                        firestoreId = reReadCat?.firestoreId?.takeIf { it.isNotBlank() }
+                    }
+                }
+
+                if (firestoreId == null) {
+                    Log.w("SyncWorker", "[STEP 2] Could not confirm persisted firestoreId for category '${cat.name}'; skipping upload")
+                    continue
+                }
+
                 val catDto = CategoryDto(
-                    firestoreId = cat.firestoreId ?: UUID.randomUUID().toString(),
+                    firestoreId = firestoreId,
                     name = cat.name,
                     type = cat.type,
                     isSystem = false,
-                    updatedAt = cat.updatedAt
+                    updatedAt = cat.updatedAt,
+                    isDeleted = cat.isDeleted
                 )
-                firestoreSyncService.uploadCategory(firebaseUid, catDto)
+                val uploadRes = firestoreSyncService.uploadCategory(firebaseUid, catDto)
+                if (uploadRes.isSuccess) {
+                    val updatedRows = categoryDao.markCategorySynced(cat.categoryId, firestoreId, cat.updatedAt)
+                    if (updatedRows > 0) {
+                        Log.d("SyncWorker", "[STEP 2] Successfully uploaded category '${cat.name}' (isDeleted=${cat.isDeleted})")
+                    } else {
+                        Log.d("SyncWorker", "[STEP 2] Category '${cat.name}' was edited during upload; keeping PENDING with stable firestoreId '$firestoreId'")
+                    }
+                } else {
+                    Log.w("SyncWorker", "[STEP 2] Failed to upload category '${cat.name}': ${uploadRes.exceptionOrNull()?.localizedMessage}")
+                }
             }
 
             // STEP 3: BUDGETS DOWNLOAD
@@ -445,13 +528,24 @@ class SyncWorker @AssistedInject constructor(
         categoryType: String,
         localUserId: Long
     ): CategoryEntity? {
-        if (!categoryFirestoreId.isNullOrBlank()) {
-            val found = categoryDao.getCategoryByFirestoreId(categoryFirestoreId)
+        val validRemoteFirestoreId = categoryFirestoreId?.takeIf { it.isNotBlank() }
+        if (validRemoteFirestoreId != null) {
+            val found = categoryDao.getCategoryByFirestoreId(validRemoteFirestoreId, localUserId)
             if (found != null) return found
         }
-        if (!categoryName.isNullOrBlank()) {
-            val foundByName = categoryDao.getCategoryByNameAndType(categoryName, categoryType, localUserId)
-            if (foundByName != null) return foundByName
+        if (!categoryName.isNullOrBlank() && validRemoteFirestoreId != null) {
+            val matches = categoryDao.getCustomCategoriesByNameAndType(
+                name = categoryName,
+                type = categoryType,
+                userId = localUserId,
+                remoteFirestoreId = validRemoteFirestoreId
+            )
+            if (matches.size == 1) {
+                return matches.first()
+            } else if (matches.size > 1) {
+                Log.w("SyncWorker", "[RESOLVE] Ambiguous custom category fallback for name '$categoryName' (found ${matches.size} matches); returning null")
+                return null
+            }
         }
         return null
     }

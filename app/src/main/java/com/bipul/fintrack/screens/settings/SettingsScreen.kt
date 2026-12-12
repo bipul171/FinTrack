@@ -33,6 +33,7 @@ import com.bipul.fintrack.data.local.preferences.BiometricPreferences
 import com.bipul.fintrack.data.local.preferences.SettingsDataStore
 import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.data.sync.SyncWorker
+import com.bipul.fintrack.navigation.AppRoutes
 import com.bipul.fintrack.screens.auth.UserViewModel
 import com.bipul.fintrack.screens.transaction.TransactionViewModel
 import com.bipul.fintrack.util.export.ExportHelper
@@ -200,6 +201,18 @@ fun SettingsScreen(
                             scope.launch {
                                 settingsDataStore.saveThemeMode(if (enabled) "DARK" else "SYSTEM")
                             }
+                        }
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = colors.outline.copy(alpha = 0.25f)
+                    )
+                    SettingsNavigationRow(
+                        icon = Icons.Default.Category,
+                        title = "Category Management",
+                        subtitle = "View, add, edit, and organize custom categories",
+                        onClick = {
+                            navController.navigate(AppRoutes.Categories.route)
                         }
                     )
                 }

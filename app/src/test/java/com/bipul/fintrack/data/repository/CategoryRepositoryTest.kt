@@ -1,5 +1,6 @@
 package com.bipul.fintrack.data.repository
 
+import android.content.Context
 import com.bipul.fintrack.data.local.dao.CategoryDao
 import com.bipul.fintrack.data.local.entity.CategoryEntity
 import com.bipul.fintrack.data.local.session.SessionManager
@@ -16,6 +17,7 @@ import org.junit.Test
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -25,6 +27,8 @@ class CategoryRepositoryTest {
 
     private lateinit var mockCategoryDao: CategoryDao
     private lateinit var mockSessionManager: SessionManager
+    private lateinit var mockFirebaseAuthRepository: FirebaseAuthRepository
+    private lateinit var mockContext: Context
     private lateinit var repository: CategoryRepository
     private val userIdFlow = MutableStateFlow(1L)
 
@@ -32,11 +36,18 @@ class CategoryRepositoryTest {
     fun setUp() {
         mockCategoryDao = Mockito.mock(CategoryDao::class.java)
         mockSessionManager = Mockito.mock(SessionManager::class.java)
+        mockFirebaseAuthRepository = Mockito.mock(FirebaseAuthRepository::class.java)
+        mockContext = Mockito.mock(Context::class.java)
 
         whenever(mockSessionManager.userId).thenReturn(userIdFlow)
         whenever(mockSessionManager.getUserId()).thenReturn(1L)
 
-        repository = CategoryRepository(mockCategoryDao, mockSessionManager)
+        repository = CategoryRepository(
+            mockCategoryDao,
+            mockSessionManager,
+            mockFirebaseAuthRepository,
+            mockContext
+        )
     }
 
     @Test
@@ -124,6 +135,8 @@ class CategoryRepositoryTest {
         assertFalse(captured.isSystem)
         assertEquals(1L, captured.userId) // Forced activeUserId
         assertNull(captured.systemCategoryKey) // Forced null
+        assertFalse(captured.isDeleted)
+        assertEquals("PENDING", captured.syncStatus)
     }
 
     @Test(expected = SecurityException::class)
@@ -188,7 +201,7 @@ class CategoryRepositoryTest {
     }
 
     @Test
-    fun deleteCategory_authenticatedUser_delegatesOwnerScopedDeletion() = runTest {
+    fun deleteCategory_authenticatedUser_delegatesOwnerScopedSoftDeletion() = runTest {
         val customCategory = CategoryEntity(
             categoryId = 10,
             name = "Gym",
@@ -197,11 +210,11 @@ class CategoryRepositoryTest {
             userId = 1L
         )
 
-        whenever(mockCategoryDao.deleteCustomCategory(10L, 1L)).thenReturn(1)
+        whenever(mockCategoryDao.softDeleteCustomCategory(eq(10L), eq(1L), any())).thenReturn(1)
 
         val deletedRows = repository.deleteCategory(customCategory)
 
         assertEquals(1, deletedRows)
-        verify(mockCategoryDao).deleteCustomCategory(10L, 1L)
+        verify(mockCategoryDao).softDeleteCustomCategory(eq(10L), eq(1L), any())
     }
 }

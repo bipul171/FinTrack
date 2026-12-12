@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.HelpOutline
@@ -366,6 +367,16 @@ fun ProfileScreen(
         )
 
         Spacer(modifier = Modifier.height(12.dp))
+
+        ProfileOption(
+            icon = Icons.Default.Category,
+            title = "Categories",
+            subtitle = "Manage custom income & expense categories",
+            iconColor = colors.primary,
+            onClick = {
+                navController.navigate(AppRoutes.Categories.route)
+            }
+        )
 
         ProfileOption(
             icon = Icons.Default.Settings,

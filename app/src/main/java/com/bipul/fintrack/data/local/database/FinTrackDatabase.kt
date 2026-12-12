@@ -186,6 +186,14 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
     }
 }
 
+// Version 12 -> 13: Add isDeleted and syncStatus columns to categories.
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE categories ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE categories ADD COLUMN syncStatus TEXT NOT NULL DEFAULT 'SYNCED'")
+    }
+}
+
 @Database(
     entities = [
         TransactionEntity::class,
@@ -194,7 +202,7 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
         UserEntity::class,
         RecurringBillEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 abstract class FinTrackDatabase : RoomDatabase() {

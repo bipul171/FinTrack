@@ -146,7 +146,7 @@ interface TransactionDao {
             COALESCE(c.name, 'Uncategorized') AS categoryName,
             t.syncStatus AS syncStatus
         FROM transactions t
-        LEFT JOIN categories c ON t.categoryId = c.categoryId
+        LEFT JOIN categories c ON t.categoryId = c.categoryId AND (c.isDeleted = 0 OR c.isDeleted IS NULL)
         WHERE t.userId = :userId AND t.isDeleted = 0
         ORDER BY t.date DESC
     """)
