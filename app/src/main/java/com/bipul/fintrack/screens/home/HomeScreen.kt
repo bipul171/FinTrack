@@ -2,12 +2,7 @@ package com.bipul.fintrack.screens.home
 
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import com.bipul.fintrack.ui.theme.incomeColor
-import com.bipul.fintrack.ui.theme.incomeContainer
-import com.bipul.fintrack.ui.theme.expenseColor
-import com.bipul.fintrack.ui.theme.expenseContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,18 +18,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
+import com.bipul.fintrack.navigation.AppBottomBar
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -44,7 +40,6 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -61,7 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,56 +64,37 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
-import coil.compose.AsyncImage
 import com.bipul.fintrack.data.local.entity.CategoryEntity
 import com.bipul.fintrack.data.local.entity.TransactionEntity
 import com.bipul.fintrack.navigation.AppRoutes
-import com.bipul.fintrack.screens.auth.UserViewModel
 import com.bipul.fintrack.screens.category.CategoryViewModel
 import com.bipul.fintrack.screens.transaction.TransactionViewModel
-import java.io.File
+import com.bipul.fintrack.ui.theme.expenseColor
+import com.bipul.fintrack.ui.theme.expenseContainer
+import com.bipul.fintrack.ui.theme.incomeColor
+import com.bipul.fintrack.ui.theme.incomeContainer
 import java.util.Calendar
 
 @Composable
 fun HomeScreen(
     navController: NavHostController,
     viewModel: TransactionViewModel = hiltViewModel(),
-    homeViewModel: HomeViewModel = hiltViewModel(),
-    userViewModel: UserViewModel = hiltViewModel()
+    homeViewModel: HomeViewModel = hiltViewModel()
 ) {
+    val userName by homeViewModel.userName.collectAsState(initial = "User")
 
-    val userName by homeViewModel.userName.collectAsState(
-        initial = "User"
-    )
+    var showIncomeDialog by remember { mutableStateOf(false) }
+    var showExpenseDialog by remember { mutableStateOf(false) }
 
-    var showIncomeDialog by remember {
-        mutableStateOf(false)
-    }
-
-    var showExpenseDialog by remember {
-        mutableStateOf(false)
-    }
-
-    val allTransactions by viewModel.transactions.collectAsState(
-        initial = emptyList()
-    )
-
+    val allTransactions by viewModel.transactions.collectAsState(initial = emptyList())
     val financialSummary by viewModel.financialSummary.collectAsState()
 
     val categoryViewModel: CategoryViewModel = hiltViewModel()
-
-    val categories by categoryViewModel.categories.collectAsState(
-        initial = emptyList()
-    )
-
-    val currentUser by userViewModel.currentUser.collectAsState(initial = null)
+    val categories by categoryViewModel.categories.collectAsState(initial = emptyList())
 
     val totalBalance = financialSummary.lifetimeIncome - financialSummary.lifetimeExpense
     val monthlyIncome = financialSummary.monthlyIncome
     val monthlyExpense = financialSummary.monthlyExpense
-    val totalTransactions = financialSummary.monthlyTransactionCount
-    val incomeProgress = financialSummary.incomeProgress
-    val expenseProgress = financialSummary.expenseProgress
 
     val context = LocalContext.current
 
@@ -130,31 +106,31 @@ fun HomeScreen(
             )
         }
     ) { innerPadding ->
-
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues = innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(innerPadding)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+            item { Spacer(modifier = Modifier.height(4.dp)) }
 
+            // 1. Header: Greeting with user name and notification icon on the right
             item {
                 HomeHeader(
                     userName = userName,
-                    profileImagePath = currentUser?.profileImagePath,
-                    onProfileClick = {
-                        navController.navigate(AppRoutes.Profile.route)
+                    onNotificationClick = {
+                        navController.navigate(AppRoutes.Settings.route)
                     }
                 )
             }
 
+            // 2. Total Balance: Display existing lifetime total balance
             item {
-                TotalBalanceCard(
-                    balance = totalBalance
-                )
+                TotalBalanceCard(balance = totalBalance)
             }
 
+            // 3. Income & Expense: Side-by-side current month income & expense
             item {
                 IncomeExpenseSection(
                     income = monthlyIncome,
@@ -162,51 +138,40 @@ fun HomeScreen(
                 )
             }
 
+            // 4. Quick Actions: Only Income and Expense
             item {
                 QuickActionsSection(
-                    onIncomeClick = {
-                        showIncomeDialog = true
-                    },
-                    onExpenseClick = {
-                        showExpenseDialog = true
+                    onIncomeClick = { showIncomeDialog = true },
+                    onExpenseClick = { showExpenseDialog = true }
+                )
+            }
+
+            // 5. Financial Tools: 2x2 Grid (Fixed Bills, Analytics, Categorized, Reports & Exports)
+            item {
+                FinancialToolsSection(navController = navController)
+            }
+
+            // 6. Recent Transactions: Display only the latest 2-3 transactions
+            item {
+                RecentTransactionsSection(
+                    transactions = allTransactions,
+                    categoryMap = categories.associateBy { it.categoryId },
+                    onViewAllClick = {
+                        navController.navigate(AppRoutes.Transaction.route)
                     }
                 )
             }
 
-            item {
-                FixedBillsHomeSection(navController = navController)
-            }
-
-            item {
-
-                MonthlySummarySection(
-                    totalIncome = monthlyIncome,
-                    totalExpense = monthlyExpense,
-                    totalTransactions = totalTransactions,
-                    incomeProgress = incomeProgress,
-                    expenseProgress = expenseProgress
-                )
-
-                Spacer(
-                    modifier = Modifier.height(16.dp)
-                )
-
-                RecentTransactionsSection(
-                    transactions = allTransactions,
-                    categoryMap = categories.associateBy { it.categoryId }
-                )
-            }
+            item { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
 
-    // Income Dialog
+    // Quick Income Dialog
     if (showIncomeDialog) {
         AmountDialog(
             title = "Add Income",
             confirmText = "Add Income",
-            onDismiss = {
-                showIncomeDialog = false
-            },
+            onDismiss = { showIncomeDialog = false },
             onConfirm = { amount ->
                 viewModel.addTransaction(
                     amount = amount,
@@ -219,13 +184,11 @@ fun HomeScreen(
         )
     }
 
-    // Expense Dialog
+    // Quick Expense Dialog
     if (showExpenseDialog) {
         ExpenseDialog(
             categories = categories,
-            onDismiss = {
-                showExpenseDialog = false
-            },
+            onDismiss = { showExpenseDialog = false },
             onConfirm = { amount, categoryId ->
                 viewModel.addTransaction(
                     amount = amount,
@@ -243,116 +206,52 @@ fun HomeScreen(
 @Composable
 fun HomeHeader(
     userName: String,
-    profileImagePath: String?,
-    onProfileClick: () -> Unit
+    onNotificationClick: () -> Unit
 ) {
     val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-
     val greeting = when (currentHour) {
-        in 5..11 -> "Good Morning,"
-        in 12..16 -> "Good Afternoon,"
-        in 17..20 -> "Good Evening,"
-        else -> "Good Night,"
+        in 5..11 -> "Good morning"
+        in 12..16 -> "Good afternoon"
+        in 17..20 -> "Good evening"
+        else -> "Good night"
     }
 
-    val greetingColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val nameColor = MaterialTheme.colorScheme.onBackground
-    val profileBackground = MaterialTheme.colorScheme.primaryContainer
-    val profileIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val colors = MaterialTheme.colorScheme
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = greeting,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                color = greetingColor
+                color = colors.onSurfaceVariant
             )
-
             Text(
                 text = userName,
-                fontSize = 25.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                color = nameColor
+                color = colors.onBackground
             )
         }
 
-        // প্রোফাইল পিকচার পাসপোর্ট সাইজের মতো গোল (Circular Crop) দেখানোর জন্য ContentScale.Crop ব্যবহার করা হয়েছে
         IconButton(
-            onClick = onProfileClick,
+            onClick = onNotificationClick,
             modifier = Modifier
-                .size(48.dp)
-                .background(
-                    color = profileBackground,
-                    shape = CircleShape
-                )
-                .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), CircleShape)
+                .size(44.dp)
                 .clip(CircleShape)
+                .background(colors.surfaceVariant.copy(alpha = 0.5f))
         ) {
-            val imageFile = profileImagePath?.let { File(it) }
-
-            if (imageFile != null && imageFile.exists()) {
-                AsyncImage(
-                    model = imageFile,
-                    contentDescription = "Profile Picture",
-                    contentScale = ContentScale.Crop, // পাসপোর্ট সাইজের মতো পারফেক্ট গোল ক্রপ
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CircleShape)
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = "Default Profile",
-                    tint = profileIconColor
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun AppBottomBar(
-    navController: NavHostController,
-    currentRoute: String?
-) {
-    val items = listOf(
-        Triple(AppRoutes.Home.route, "Home", Icons.Default.Home),
-        Triple(AppRoutes.Transaction.route, "Transaction", Icons.Default.ReceiptLong),
-        Triple(AppRoutes.Analytics.route, "Analytics", Icons.Default.PieChart),
-        Triple(AppRoutes.Budget.route, "Budget", Icons.Default.AccountBalanceWallet)
-    )
-
-    NavigationBar {
-        items.forEach { (route, label, icon) ->
-            NavigationBarItem(
-                selected = currentRoute == route,
-                onClick = {
-                    if (currentRoute != route) {
-                        navController.navigate(route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
-                },
-                icon = {
-                    Icon(imageVector = icon, contentDescription = label)
-                },
-                label = {
-                    Text(text = label)
-                }
+            Icon(
+                imageVector = Icons.Default.Notifications,
+                contentDescription = "Notifications & Settings",
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
             )
         }
     }
@@ -362,35 +261,36 @@ fun AppBottomBar(
 fun TotalBalanceCard(
     balance: Double
 ) {
-    val backgroundColor = MaterialTheme.colorScheme.primaryContainer
-    val titleColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-    val amountColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val colors = MaterialTheme.colorScheme
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = backgroundColor)
+        colors = CardDefaults.cardColors(
+            containerColor = colors.primaryContainer
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 24.dp),
+                .padding(vertical = 26.dp, horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = "Total Balance",
-                fontSize = 17.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                color = titleColor
+                color = colors.onPrimaryContainer.copy(alpha = 0.85f)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = "৳ ${"%.2f".format(balance)}",
-                fontSize = 30.sp,
+                fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
-                color = amountColor
+                color = colors.onPrimaryContainer
             )
         }
     }
@@ -401,69 +301,62 @@ fun IncomeExpenseSection(
     income: Double,
     expense: Double
 ) {
-    val incomeBackground = MaterialTheme.colorScheme.incomeContainer
-    val incomeColor = MaterialTheme.colorScheme.incomeColor
-    val expenseBackground = MaterialTheme.colorScheme.expenseContainer
-    val expenseColor = MaterialTheme.colorScheme.expenseColor
+    val colors = MaterialTheme.colorScheme
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Card(
             modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = incomeBackground)
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.incomeContainer)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 22.dp),
+                    .padding(vertical = 18.dp, horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     text = "Income",
-                    fontSize = 18.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = incomeColor
+                    color = colors.incomeColor
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "৳ ${"%.2f".format(income)}",
-                    fontSize = 21.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = incomeColor
+                    color = colors.incomeColor
                 )
             }
         }
 
         Card(
             modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = expenseBackground)
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.expenseContainer)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 22.dp),
+                    .padding(vertical = 18.dp, horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     text = "Expense",
-                    fontSize = 18.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = expenseColor
+                    color = colors.expenseColor
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "৳ ${"%.2f".format(expense)}",
-                    fontSize = 21.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = expenseColor
+                    color = colors.expenseColor
                 )
             }
         }
@@ -475,19 +368,17 @@ fun QuickActionsSection(
     onIncomeClick: () -> Unit,
     onExpenseClick: () -> Unit
 ) {
-    val incomeBackground = MaterialTheme.colorScheme.incomeContainer
-    val incomeContent = MaterialTheme.colorScheme.incomeColor
-    val expenseBackground = MaterialTheme.colorScheme.expenseContainer
-    val expenseContent = MaterialTheme.colorScheme.expenseColor
+    val colors = MaterialTheme.colorScheme
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "Quick Actions",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = colors.onBackground
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -497,34 +388,334 @@ fun QuickActionsSection(
                 onClick = onIncomeClick,
                 modifier = Modifier
                     .weight(1f)
-                    .height(54.dp),
+                    .height(50.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = incomeBackground,
-                    contentColor = incomeContent
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = colors.incomeContainer,
+                    contentColor = colors.incomeColor
                 )
             ) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = "Add Income")
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Add Income",
+                    modifier = Modifier.size(18.dp)
+                )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Income", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(text = "Income", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
 
             Button(
                 onClick = onExpenseClick,
                 modifier = Modifier
                     .weight(1f)
-                    .height(54.dp),
+                    .height(50.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = expenseBackground,
-                    contentColor = expenseContent
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = colors.expenseContainer,
+                    contentColor = colors.expenseColor
                 )
             ) {
-                Icon(imageVector = Icons.Default.Remove, contentDescription = "Add Expense")
+                Icon(
+                    imageVector = Icons.Default.Remove,
+                    contentDescription = "Add Expense",
+                    modifier = Modifier.size(18.dp)
+                )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Expense", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(text = "Expense", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+}
+
+@Composable
+fun FinancialToolsSection(
+    navController: NavHostController
+) {
+    val colors = MaterialTheme.colorScheme
+
+    val tools = listOf(
+        FinancialToolItem(
+            title = "Fixed Bills",
+            subtitle = "Recurring checklist",
+            icon = Icons.Default.ReceiptLong,
+            route = AppRoutes.RecurringBills.route
+        ),
+        FinancialToolItem(
+            title = "Analytics",
+            subtitle = "Spending insights",
+            icon = Icons.Default.PieChart,
+            route = AppRoutes.Analytics.route
+        ),
+        FinancialToolItem(
+            title = "Categorized",
+            subtitle = "Manage categories",
+            icon = Icons.Default.Category,
+            route = AppRoutes.Categories.route
+        ),
+        FinancialToolItem(
+            title = "Reports & Exports",
+            subtitle = "CSV, PDF & Backup",
+            icon = Icons.Default.FileDownload,
+            route = AppRoutes.Settings.route
+        )
+    )
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "Financial Tools",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = colors.onBackground
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FinancialToolCard(
+                    modifier = Modifier.weight(1f),
+                    item = tools[0],
+                    onClick = { navController.navigate(tools[0].route) }
+                )
+                FinancialToolCard(
+                    modifier = Modifier.weight(1f),
+                    item = tools[1],
+                    onClick = { navController.navigate(tools[1].route) }
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FinancialToolCard(
+                    modifier = Modifier.weight(1f),
+                    item = tools[2],
+                    onClick = { navController.navigate(tools[2].route) }
+                )
+                FinancialToolCard(
+                    modifier = Modifier.weight(1f),
+                    item = tools[3],
+                    onClick = { navController.navigate(tools[3].route) }
+                )
+            }
+        }
+    }
+}
+
+private data class FinancialToolItem(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val route: String
+)
+
+@Composable
+private fun FinancialToolCard(
+    modifier: Modifier = Modifier,
+    item: FinancialToolItem,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+
+    Card(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = colors.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = item.title,
+                    tint = colors.onPrimaryContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = item.title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface
+            )
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            Text(
+                text = item.subtitle,
+                fontSize = 11.sp,
+                color = colors.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+fun RecentTransactionsSection(
+    transactions: List<TransactionEntity>,
+    categoryMap: Map<Long, CategoryEntity>,
+    onViewAllClick: () -> Unit
+) {
+    val recentTransactions = remember(transactions) {
+        transactions
+            .sortedByDescending { it.date }
+            .take(3)
+    }
+
+    val colors = MaterialTheme.colorScheme
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Recent Transactions",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.onBackground
+            )
+
+            if (recentTransactions.isNotEmpty()) {
+                Text(
+                    text = "View All",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onViewAllClick)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = colors.surface
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            if (recentTransactions.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ReceiptLong,
+                        contentDescription = null,
+                        modifier = Modifier.size(36.dp),
+                        tint = colors.onSurfaceVariant.copy(alpha = 0.6f)
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "No recent transactions",
+                        fontSize = 14.sp,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+            } else {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    recentTransactions.forEachIndexed { index, transaction ->
+                        TransactionItem(
+                            transaction = transaction,
+                            category = transaction.categoryId?.let { categoryMap[it] }
+                        )
+
+                        if (index < recentTransactions.size - 1) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = colors.outline.copy(alpha = 0.2f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TransactionItem(
+    transaction: TransactionEntity,
+    category: CategoryEntity?
+) {
+    val isIncome = transaction.transactionType.equals("Income", ignoreCase = true)
+    val colors = MaterialTheme.colorScheme
+
+    val accentColor = if (isIncome) colors.incomeColor else colors.expenseColor
+    val iconBackground = if (isIncome) colors.incomeContainer else colors.expenseContainer
+    val icon = if (isIncome) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .background(color = iconBackground, shape = CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = transaction.note.ifBlank { transaction.transactionType },
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = category?.name ?: "Uncategorized",
+                fontSize = 12.sp,
+                color = colors.onSurfaceVariant
+            )
+        }
+
+        Text(
+            text = "${if (isIncome) "+" else "-"} ৳ ${"%.2f".format(transaction.amount)}",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = accentColor
+        )
     }
 }
 
@@ -651,389 +842,4 @@ fun ExpenseDialog(
             }
         }
     )
-}
-
-@Composable
-fun RecentTransactionsSection(
-    transactions: List<TransactionEntity>,
-    categoryMap: Map<Long, CategoryEntity>
-) {
-    val recentTransactions = transactions
-        .sortedByDescending { it.date }
-        .take(5)
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = "Recent Transactions",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            )
-        ) {
-            if (recentTransactions.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ReceiptLong,
-                        contentDescription = null,
-                        modifier = Modifier.size(40.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "No transactions yet.",
-                        fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                    recentTransactions.forEach { transaction ->
-                        TransactionItem(
-                            transaction = transaction,
-                            category = transaction.categoryId?.let { categoryMap[it] }
-                        )
-
-                        if (transaction != recentTransactions.last()) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun TransactionItem(
-    transaction: TransactionEntity,
-    category: CategoryEntity?
-) {
-    val isIncome = transaction.transactionType.equals("Income", ignoreCase = true)
-    val accentColor = if (isIncome) MaterialTheme.colorScheme.incomeColor else MaterialTheme.colorScheme.expenseColor
-    val iconBackground = if (isIncome) MaterialTheme.colorScheme.incomeContainer else MaterialTheme.colorScheme.expenseContainer
-    val icon = if (isIncome) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .background(color = iconBackground, shape = CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = transaction.note.ifBlank { transaction.transactionType },
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = category?.name ?: "Uncategorized",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        Text(
-            text = "${if (isIncome) "+" else "-"} ৳ ${"%.2f".format(transaction.amount)}",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            color = accentColor
-        )
-    }
-}
-
-@Composable
-fun MonthlySummarySection(
-    totalIncome: Double,
-    totalExpense: Double,
-    totalTransactions: Int,
-    incomeProgress: Float,
-    expenseProgress: Float
-) {
-    val incomeColor = MaterialTheme.colorScheme.incomeColor
-    val expenseColor = MaterialTheme.colorScheme.expenseColor
-    val progressBackground = MaterialTheme.colorScheme.surfaceVariant
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = "Monthly Summary",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            )
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Income",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = incomeColor
-                    )
-                    Text(
-                        text = "৳ ${"%.2f".format(totalIncome)}",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = incomeColor
-                    )
-                }
-
-                LinearProgressIndicator(
-                    progress = { incomeProgress.coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp),
-                    color = incomeColor,
-                    trackColor = progressBackground
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Expense",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = expenseColor
-                    )
-                    Text(
-                        text = "৳ ${"%.2f".format(totalExpense)}",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = expenseColor
-                    )
-                }
-
-                LinearProgressIndicator(
-                    progress = { expenseProgress.coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp),
-                    color = expenseColor,
-                    trackColor = progressBackground
-                )
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Transactions",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = totalTransactions.toString(),
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun FixedBillsHomeSection(
-    navController: NavHostController,
-    recurringViewModel: com.bipul.fintrack.screens.recurring.RecurringBillViewModel = hiltViewModel()
-) {
-    val bills by recurringViewModel.recurringBills.collectAsState(initial = emptyList())
-    val summary by recurringViewModel.summary.collectAsState()
-    val colors = MaterialTheme.colorScheme
-
-    val activeBills = bills.filter { it.isActive && !it.isDeleted }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Fixed Bills",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.onBackground
-            )
-
-            if (activeBills.isNotEmpty()) {
-                Text(
-                    text = "View All",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { navController.navigate(AppRoutes.RecurringBills.route) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = colors.surfaceVariant.copy(alpha = 0.45f)
-            )
-        ) {
-            if (activeBills.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "No fixed bills yet",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = { navController.navigate(AppRoutes.RecurringBills.route) },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primary,
-                            contentColor = colors.onPrimary
-                        )
-                    ) {
-                        Text(
-                            text = "+ Set Up Fixed Bills",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Monthly Checklist (${summary.paidCount}/${summary.paidCount + summary.unpaidCount} Paid)",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.onSurface
-                        )
-                        Text(
-                            text = "৳ ${"%.2f".format(summary.totalAmount)}",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.primary
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    activeBills.take(3).forEach { bill ->
-                        val isPaid = bill.lastPaidMonth == summary.currentMonthKey
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            androidx.compose.material3.Checkbox(
-                                checked = isPaid,
-                                onCheckedChange = { checked ->
-                                    recurringViewModel.onToggleBillPaid(bill, checked)
-                                },
-                                modifier = Modifier.size(24.dp)
-                            )
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = bill.title,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isPaid) colors.onSurface.copy(alpha = 0.6f) else colors.onSurface,
-                                    textDecoration = if (isPaid) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None
-                                )
-                                Text(
-                                    text = "Due: Day ${bill.dueDayOfMonth} • ${bill.categoryName}",
-                                    fontSize = 11.sp,
-                                    color = colors.onSurfaceVariant
-                                )
-                            }
-
-                            Text(
-                                text = "৳ ${"%.2f".format(bill.amount)}",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isPaid) colors.primary else colors.onSurface
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 }

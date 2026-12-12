@@ -174,5 +174,11 @@ fun WelcomeNavGraph(
                 navController = navController
             )
         }
+
+        composable(AppRoutes.Categories.route) {
+            com.bipul.fintrack.screens.category.CategoryScreen(
+                navController = navController
+            )
+        }
     }
 }

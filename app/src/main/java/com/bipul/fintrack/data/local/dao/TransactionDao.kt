@@ -137,6 +137,16 @@ interface TransactionDao {
     suspend fun getAllTransactionsOnce(userId: Long): List<TransactionEntity>
 
     @Query("""
+        SELECT EXISTS(
+            SELECT 1 FROM transactions
+            WHERE categoryId = :categoryId
+              AND userId = :userId
+              AND isDeleted = 0
+        )
+    """)
+    suspend fun hasActiveTransactionsForCategory(categoryId: Long, userId: Long): Boolean
+
+    @Query("""
         SELECT 
             t.transactionId AS transactionId,
             t.amount AS amount,
