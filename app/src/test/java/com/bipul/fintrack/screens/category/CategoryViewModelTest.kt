@@ -10,7 +10,6 @@ import com.bipul.fintrack.data.repository.CategoryRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -43,29 +42,34 @@ class CategoryViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
 
-        mockRepository = Mockito.mock(CategoryRepository::class.java)
-        mockBudgetDao = Mockito.mock(BudgetDao::class.java)
-        mockTransactionDao = Mockito.mock(TransactionDao::class.java)
-        mockSessionManager = Mockito.mock(SessionManager::class.java)
-        mockDatabase = Mockito.mock(FinTrackDatabase::class.java)
-
-        val directExecutor = java.util.concurrent.Executor { command -> command.run() }
-        whenever(mockDatabase.transactionExecutor).thenReturn(directExecutor)
-        whenever(mockDatabase.queryExecutor).thenReturn(directExecutor)
+        mockRepository = org.mockito.kotlin.mock()
+        mockBudgetDao = org.mockito.kotlin.mock()
+        mockTransactionDao = org.mockito.kotlin.mock()
+        mockSessionManager = org.mockito.kotlin.mock()
+        mockDatabase = org.mockito.kotlin.mock()
 
         whenever(mockSessionManager.getUserId()).thenReturn(1L)
         whenever(mockRepository.getAllCategories()).thenReturn(flowOf(emptyList()))
-        runBlocking {
-            whenever(mockRepository.getAllCategoriesOnce()).thenReturn(emptyList())
-        }
 
-        viewModel = CategoryViewModel(
+        viewModel = TestCategoryViewModel(
             repository = mockRepository,
             budgetDao = mockBudgetDao,
             transactionDao = mockTransactionDao,
             sessionManager = mockSessionManager,
             database = mockDatabase
         )
+    }
+
+    private class TestCategoryViewModel(
+        repository: CategoryRepository,
+        budgetDao: BudgetDao,
+        transactionDao: TransactionDao,
+        sessionManager: SessionManager,
+        database: FinTrackDatabase
+    ) : CategoryViewModel(repository, budgetDao, transactionDao, sessionManager, database) {
+        override suspend fun <R> runInTransaction(block: suspend () -> R): R {
+            return block()
+        }
     }
 
     @After
@@ -78,7 +82,7 @@ class CategoryViewModelTest {
         val existing = listOf(
             CategoryEntity(categoryId = 10, name = "Gym", type = "Expense", isSystem = false, userId = 1L)
         )
-        whenever(mockRepository.getAllCategoriesOnce()).thenReturn(existing)
+        Mockito.doReturn(existing).`when`(mockRepository).getAllCategoriesOnce()
 
         var resultSuccess = true
         var resultMessage = ""
@@ -249,6 +253,8 @@ class CategoryViewModelTest {
             onSuccess = { successInvoked = true }
         )
 
+        testDispatcher.scheduler.advanceUntilIdle()
+
         assertTrue(blockedByTxInvoked)
         assertFalse(successInvoked)
         verify(mockRepository, never()).deleteCategory(any())
@@ -278,6 +284,8 @@ class CategoryViewModelTest {
             onSuccess = { successInvoked = true }
         )
 
+        testDispatcher.scheduler.advanceUntilIdle()
+
         assertTrue(blockedInvoked)
         assertFalse(successInvoked)
         verify(mockRepository, never()).deleteCategory(any())
@@ -289,7 +297,7 @@ class CategoryViewModelTest {
 
         whenever(mockTransactionDao.hasActiveTransactionsForCategory(10L, 1L)).thenReturn(false)
         whenever(mockBudgetDao.getAllBudgetsOnce(1L)).thenReturn(emptyList())
-        whenever(mockRepository.deleteCategory(customCat)).thenReturn(1)
+        whenever(mockRepository.deleteCategory(any())).thenReturn(1)
 
         var blockedInvoked = false
         var successInvoked = false
@@ -299,6 +307,8 @@ class CategoryViewModelTest {
             onBlockedByBudget = { blockedInvoked = true },
             onSuccess = { successInvoked = true }
         )
+
+        testDispatcher.scheduler.advanceUntilIdle()
 
         assertFalse(blockedInvoked)
         assertTrue(successInvoked)
@@ -320,6 +330,8 @@ class CategoryViewModelTest {
             onError = { msg -> errorMsg = msg },
             onSuccess = { successInvoked = true }
         )
+
+        testDispatcher.scheduler.advanceUntilIdle()
 
         assertFalse(successInvoked)
         assertEquals("Database disk I/O error", errorMsg)

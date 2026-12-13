@@ -173,6 +173,23 @@ class CategoryRepositoryTest {
     }
 
     @Test(expected = SecurityException::class)
+    fun deleteCategory_isSystemCategoryWithoutKey_throwsSecurityExceptionAndPreventsDaoCall() = runTest {
+        val systemCategory = CategoryEntity(
+            categoryId = 1,
+            name = "Food",
+            type = "Expense",
+            isSystem = true,
+            systemCategoryKey = null
+        )
+
+        try {
+            repository.deleteCategory(systemCategory)
+        } finally {
+            verify(mockCategoryDao, never()).softDeleteCustomCategory(any(), any(), any())
+        }
+    }
+
+    @Test(expected = SecurityException::class)
     fun deleteCategory_loggedOutUser_throwsSecurityException() = runTest {
         whenever(mockSessionManager.getUserId()).thenReturn(-1L)
 
@@ -197,11 +214,11 @@ class CategoryRepositoryTest {
             userId = 1L
         )
 
-        whenever(mockCategoryDao.deleteCustomCategory(10L, 1L)).thenReturn(1)
+        whenever(mockCategoryDao.softDeleteCustomCategory(Mockito.eq(10L), Mockito.eq(1L), Mockito.anyLong())).thenReturn(1)
 
         val deletedRows = repository.deleteCategory(customCategory)
 
         assertEquals(1, deletedRows)
-        verify(mockCategoryDao).deleteCustomCategory(10L, 1L)
+        verify(mockCategoryDao).softDeleteCustomCategory(Mockito.eq(10L), Mockito.eq(1L), Mockito.anyLong())
     }
 }

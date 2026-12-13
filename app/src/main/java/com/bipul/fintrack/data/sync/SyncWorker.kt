@@ -142,37 +142,77 @@ class SyncWorker @AssistedInject constructor(
                 for (remoteCat in remoteCatList) {
                     val localCat = resolveCategory(remoteCat.firestoreId, remoteCat.name, remoteCat.type, localUserId)
                     if (localCat == null) {
-                        Log.d("SyncWorker", "[STEP 2] Inserting new remote category '${remoteCat.name}' into Room...")
-                        val newCustomCategory = CategoryEntity(
-                            name = remoteCat.name,
-                            type = remoteCat.type,
-                            firestoreId = remoteCat.firestoreId,
-                            isSystem = false,
-                            userId = localUserId,
-                            systemCategoryKey = null,
-                            updatedAt = remoteCat.updatedAt
-                        )
-                        categoryDao.insertCategory(newCustomCategory)
+                        if (!remoteCat.isDeleted) {
+                            Log.d("SyncWorker", "[STEP 2] Inserting new remote category '${remoteCat.name}' into Room...")
+                            val newCustomCategory = CategoryEntity(
+                                name = remoteCat.name,
+                                type = remoteCat.type,
+                                firestoreId = remoteCat.firestoreId,
+                                isSystem = false,
+                                userId = localUserId,
+                                systemCategoryKey = null,
+                                updatedAt = remoteCat.updatedAt,
+                                isDeleted = false,
+                                syncStatus = "SYNCED"
+                            )
+                            categoryDao.insertCategory(newCustomCategory)
+                        }
+                    } else if (remoteCat.isDeleted) {
+                        if (localCat.updatedAt <= remoteCat.updatedAt) {
+                            categoryDao.applyRemoteCategoryTombstone(
+                                categoryId = localCat.categoryId,
+                                userId = localUserId,
+                                remoteFirestoreId = remoteCat.firestoreId ?: localCat.firestoreId ?: "",
+                                remoteUpdatedAt = remoteCat.updatedAt
+                            )
+                        }
+                    } else if (localCat.syncStatus != "PENDING") {
+                        if (remoteCat.updatedAt > localCat.updatedAt) {
+                            categoryDao.applyRemoteActiveCategoryUpdate(
+                                categoryId = localCat.categoryId,
+                                userId = localUserId,
+                                name = remoteCat.name,
+                                type = remoteCat.type,
+                                remoteFirestoreId = remoteCat.firestoreId ?: localCat.firestoreId ?: "",
+                                remoteUpdatedAt = remoteCat.updatedAt
+                            )
+                        }
                     }
                 }
             }
 
-            // Upload Local Custom Categories (Filter out system categories and ambiguous legacy categories)
-            val allLocalCategories = categoryDao.getAllCategoriesOnce(localUserId)
-            val customLocalCategories = allLocalCategories.filter {
-                it.systemCategoryKey == null && !it.isSystem && it.userId == localUserId
-            }
-            Log.d("SyncWorker", "[STEP 2] Found ${customLocalCategories.size} local custom categories")
+            // Upload Pending Local Custom Categories
+            val pendingCategories = categoryDao.getPendingCategories(localUserId)
+            Log.d("SyncWorker", "[STEP 2] Found ${pendingCategories.size} pending local custom categories")
 
-            for (cat in customLocalCategories) {
+            for (cat in pendingCategories) {
+                var validFirestoreId = cat.firestoreId
+                if (validFirestoreId.isNullOrBlank()) {
+                    val generatedId = "cat_${cat.categoryId}_${UUID.randomUUID()}"
+                    val updated = categoryDao.updateFirestoreIdIfBlank(cat.categoryId, generatedId)
+                    if (updated > 0) {
+                        validFirestoreId = generatedId
+                    } else {
+                        val refreshed = categoryDao.getCategoryById(cat.categoryId, localUserId)
+                        validFirestoreId = refreshed?.firestoreId ?: generatedId
+                    }
+                }
+
                 val catDto = CategoryDto(
-                    firestoreId = cat.firestoreId ?: UUID.randomUUID().toString(),
+                    firestoreId = validFirestoreId,
                     name = cat.name,
                     type = cat.type,
                     isSystem = false,
-                    updatedAt = cat.updatedAt
+                    updatedAt = cat.updatedAt,
+                    isDeleted = cat.isDeleted
                 )
-                firestoreSyncService.uploadCategory(firebaseUid, catDto)
+                val uploadResult = firestoreSyncService.uploadCategory(firebaseUid, catDto)
+                if (uploadResult.isSuccess) {
+                    categoryDao.markCategorySynced(cat.categoryId, validFirestoreId, cat.updatedAt)
+                    Log.d("SyncWorker", "[STEP 2] Successfully uploaded custom category catId=${cat.categoryId}")
+                } else {
+                    Log.e("SyncWorker", "[STEP 2] Failed to upload custom category catId=${cat.categoryId}: ${uploadResult.exceptionOrNull()?.localizedMessage}")
+                }
             }
 
             // STEP 3: BUDGETS DOWNLOAD
@@ -446,7 +486,9 @@ class SyncWorker @AssistedInject constructor(
         localUserId: Long
     ): CategoryEntity? {
         if (!categoryFirestoreId.isNullOrBlank()) {
-            val found = categoryDao.getCategoryByFirestoreId(categoryFirestoreId)
+            val found = categoryDao.getCategoryByFirestoreId(
+
+                categoryFirestoreId, localUserId)
             if (found != null) return found
         }
         if (!categoryName.isNullOrBlank()) {

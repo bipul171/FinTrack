@@ -110,6 +110,8 @@ class UserViewModelAuthTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
+        PasswordHasher.defaultIterations = PasswordHasher.TEST_ITERATIONS
+        PasswordHasher.dispatcher = testDispatcher
 
         fakeUserDao = FakeUserDao()
         userRepository = UserRepository(fakeUserDao)
@@ -126,23 +128,10 @@ class UserViewModelAuthTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+        PasswordHasher.resetToProductionDefaults()
     }
 
     private fun awaitViewModel() {
-        testDispatcher.scheduler.advanceUntilIdle()
-        var timeout = 0
-        while (!viewModel.isLoading.value && timeout < 20) {
-            Thread.sleep(10)
-            timeout++
-            testDispatcher.scheduler.advanceUntilIdle()
-        }
-        timeout = 0
-        while (viewModel.isLoading.value && timeout < 100) {
-            Thread.sleep(50)
-            timeout++
-            testDispatcher.scheduler.advanceUntilIdle()
-        }
-        Thread.sleep(100)
         testDispatcher.scheduler.advanceUntilIdle()
     }
 

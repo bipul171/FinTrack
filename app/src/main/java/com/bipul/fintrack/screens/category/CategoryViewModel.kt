@@ -11,12 +11,14 @@ import com.bipul.fintrack.data.local.entity.CategoryEntity
 import com.bipul.fintrack.data.local.session.SessionManager
 import com.bipul.fintrack.data.repository.CategoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
-class CategoryViewModel @Inject constructor(
+open class CategoryViewModel @Inject constructor(
     private val repository: CategoryRepository,
     private val budgetDao: BudgetDao,
     private val transactionDao: TransactionDao,
@@ -35,13 +37,17 @@ class CategoryViewModel @Inject constructor(
         viewModelScope.launch {
             val normalizedName = name.trim()
             if (normalizedName.isEmpty()) {
-                onResult?.invoke(false, "Category name cannot be empty")
+                withContext(Dispatchers.Main.immediate) {
+                    onResult?.invoke(false, "Category name cannot be empty")
+                }
                 return@launch
             }
 
             val activeUserId = sessionManager.getUserId()
             if (activeUserId <= 0L) {
-                onResult?.invoke(false, "User session not found")
+                withContext(Dispatchers.Main.immediate) {
+                    onResult?.invoke(false, "User session not found")
+                }
                 return@launch
             }
 
@@ -55,7 +61,9 @@ class CategoryViewModel @Inject constructor(
             }
 
             if (isDuplicate) {
-                onResult?.invoke(false, "A category named '$normalizedName' already exists")
+                withContext(Dispatchers.Main.immediate) {
+                    onResult?.invoke(false, "A category named '$normalizedName' already exists")
+                }
                 return@launch
             }
 
@@ -64,12 +72,21 @@ class CategoryViewModel @Inject constructor(
                 type = type
             )
 
+            var success = false
+            var message = ""
+
             runCatching {
                 repository.insertCategory(category)
             }.onSuccess {
-                onResult?.invoke(true, "Category added successfully")
+                success = true
+                message = "Category added successfully"
             }.onFailure { e ->
-                onResult?.invoke(false, e.localizedMessage ?: "Failed to add category")
+                success = false
+                message = e.localizedMessage ?: "Failed to add category"
+            }
+
+            withContext(Dispatchers.Main.immediate) {
+                onResult?.invoke(success, message)
             }
         }
     }
@@ -82,18 +99,24 @@ class CategoryViewModel @Inject constructor(
         viewModelScope.launch {
             val normalizedName = newName.trim()
             if (normalizedName.isEmpty()) {
-                onResult(false, "Category name cannot be empty")
+                withContext(Dispatchers.Main.immediate) {
+                    onResult(false, "Category name cannot be empty")
+                }
                 return@launch
             }
 
             val activeUserId = sessionManager.getUserId()
             if (activeUserId <= 0L) {
-                onResult(false, "User session not found")
+                withContext(Dispatchers.Main.immediate) {
+                    onResult(false, "User session not found")
+                }
                 return@launch
             }
 
             if (category.systemCategoryKey != null || category.isSystem) {
-                onResult(false, "System categories cannot be edited")
+                withContext(Dispatchers.Main.immediate) {
+                    onResult(false, "System categories cannot be edited")
+                }
                 return@launch
             }
 
@@ -111,7 +134,9 @@ class CategoryViewModel @Inject constructor(
             }
 
             if (isDuplicate) {
-                onResult(false, "A category named '$normalizedName' already exists")
+                withContext(Dispatchers.Main.immediate) {
+                    onResult(false, "A category named '$normalizedName' already exists")
+                }
                 return@launch
             }
 
@@ -120,16 +145,26 @@ class CategoryViewModel @Inject constructor(
                 type = preservedType
             )
 
+            var success = false
+            var message = ""
+
             runCatching {
                 repository.updateCategory(updatedCategory)
             }.onSuccess { rows ->
                 if (rows > 0) {
-                    onResult(true, "Category updated successfully")
+                    success = true
+                    message = "Category updated successfully"
                 } else {
-                    onResult(false, "Failed to update category")
+                    success = false
+                    message = "Failed to update category"
                 }
             }.onFailure { e ->
-                onResult(false, e.localizedMessage ?: "Failed to update category")
+                success = false
+                message = e.localizedMessage ?: "Failed to update category"
+            }
+
+            withContext(Dispatchers.Main.immediate) {
+                onResult(success, message)
             }
         }
     }
@@ -144,13 +179,17 @@ class CategoryViewModel @Inject constructor(
         viewModelScope.launch {
             val activeUserId = sessionManager.getUserId()
             if (activeUserId <= 0L) {
-                onError?.invoke("User session not found")
+                withContext(Dispatchers.Main.immediate) {
+                    onError?.invoke("User session not found")
+                }
                 return@launch
             }
 
             // Reject system categories
             if (category.systemCategoryKey != null || category.isSystem) {
-                onError?.invoke("System categories cannot be deleted")
+                withContext(Dispatchers.Main.immediate) {
+                    onError?.invoke("System categories cannot be deleted")
+                }
                 return@launch
             }
 
@@ -160,11 +199,11 @@ class CategoryViewModel @Inject constructor(
             var errorMessage: String? = null
 
             runCatching {
-                database.withTransaction {
+                runInTransaction {
                     val hasActiveTransactions = transactionDao.hasActiveTransactionsForCategory(category.categoryId, activeUserId)
                     if (hasActiveTransactions) {
                         isBlockedByTx = true
-                        return@withTransaction
+                        return@runInTransaction
                     }
 
                     val hasActiveBudget = budgetDao.getAllBudgetsOnce(activeUserId)
@@ -172,7 +211,7 @@ class CategoryViewModel @Inject constructor(
 
                     if (hasActiveBudget) {
                         isBlockedByBudget = true
-                        return@withTransaction
+                        return@runInTransaction
                     }
 
                     val affectedRows = repository.deleteCategory(category)
@@ -183,18 +222,20 @@ class CategoryViewModel @Inject constructor(
                     }
                 }
             }.onFailure { e ->
-                Log.e("CategoryViewModel", "Failed to delete category '${category.name}'", e)
+                runCatching { Log.e("CategoryViewModel", "Failed to delete category '${category.name}'", e) }
                 errorMessage = e.localizedMessage ?: "Failed to delete category"
             }
 
-            if (errorMessage != null) {
-                onError?.invoke(errorMessage)
-            } else if (isBlockedByTx) {
-                onBlockedByTransactions?.invoke() ?: onError?.invoke("Cannot delete category with active transactions")
-            } else if (isBlockedByBudget) {
-                onBlockedByBudget?.invoke()
-            } else if (deleted) {
-                onSuccess?.invoke()
+            withContext(Dispatchers.Main.immediate) {
+                if (errorMessage != null) {
+                    onError?.invoke(errorMessage)
+                } else if (isBlockedByTx) {
+                    onBlockedByTransactions?.invoke() ?: onError?.invoke("Cannot delete category with active transactions")
+                } else if (isBlockedByBudget) {
+                    onBlockedByBudget?.invoke()
+                } else if (deleted) {
+                    onSuccess?.invoke()
+                }
             }
         }
     }
@@ -229,7 +270,11 @@ class CategoryViewModel @Inject constructor(
                 )
             }
 
-            onResult(categoryId)
+            withContext(Dispatchers.Main.immediate) {
+                onResult(categoryId)
+            }
         }
     }
+
+    protected open suspend fun <R> runInTransaction(block: suspend () -> R): R = database.withTransaction(block)
 }

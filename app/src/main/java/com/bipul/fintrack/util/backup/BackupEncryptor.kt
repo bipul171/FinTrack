@@ -10,13 +10,16 @@ import javax.crypto.spec.SecretKeySpec
 
 object BackupEncryptor {
 
+    const val PRODUCTION_ITERATIONS_V2 = 600_000
+    const val TEST_ITERATIONS_V2 = 10_000
+
     // Version 1 (Legacy): FINTRACK_BACKUP1, 100_000 iterations
     private val HEADER_V1 = "FINTRACK_BACKUP1".toByteArray(Charsets.UTF_8) // 16 bytes
     private const val ITERATIONS_V1 = 100_000
 
     // Version 2 (Current Default): FINTRACK_BACKUP2, 600_000 iterations (OWASP Standard)
     private val HEADER_V2 = "FINTRACK_BACKUP2".toByteArray(Charsets.UTF_8) // 16 bytes
-    private const val ITERATIONS_V2 = 600_000
+    private const val ITERATIONS_V2 = PRODUCTION_ITERATIONS_V2
 
     private const val SALT_LENGTH = 16
     private const val IV_LENGTH = 12
@@ -27,6 +30,35 @@ object BackupEncryptor {
     private const val CIPHER_ALGORITHM = "AES/GCM/NoPadding"
 
     fun encrypt(jsonPayload: String, password: CharArray): ByteArray {
+        return encryptInternal(jsonPayload, password, ITERATIONS_V2)
+    }
+
+    fun decrypt(encryptedBytes: ByteArray, password: CharArray): String {
+        return decryptInternal(encryptedBytes, password, iterationsOverride = null)
+    }
+
+    // Isolated test helpers for verifying custom iteration counts in unit tests
+    internal fun encryptForTest(
+        jsonPayload: String,
+        password: CharArray,
+        iterations: Int
+    ): ByteArray {
+        return encryptInternal(jsonPayload, password, iterations)
+    }
+
+    internal fun decryptForTest(
+        encryptedBytes: ByteArray,
+        password: CharArray,
+        iterations: Int
+    ): String {
+        return decryptInternal(encryptedBytes, password, iterationsOverride = iterations)
+    }
+
+    private fun encryptInternal(
+        jsonPayload: String,
+        password: CharArray,
+        iterations: Int
+    ): ByteArray {
         require(password.isNotEmpty()) { "Backup password cannot be empty" }
         require(jsonPayload.isNotEmpty()) { "Backup payload cannot be empty" }
 
@@ -37,8 +69,7 @@ object BackupEncryptor {
         val iv = ByteArray(IV_LENGTH)
         random.nextBytes(iv)
 
-        // New backups use HEADER_V2 with 600,000 PBKDF2 iterations
-        val key = deriveKey(password, salt, ITERATIONS_V2)
+        val key = deriveKey(password, salt, iterations)
 
         val cipher = Cipher.getInstance(CIPHER_ALGORITHM)
         val gcmSpec = GCMParameterSpec(GCM_TAG_LENGTH, iv)
@@ -56,7 +87,11 @@ object BackupEncryptor {
         return result
     }
 
-    fun decrypt(encryptedBytes: ByteArray, password: CharArray): String {
+    private fun decryptInternal(
+        encryptedBytes: ByteArray,
+        password: CharArray,
+        iterationsOverride: Int?
+    ): String {
         require(password.isNotEmpty()) { "Backup password cannot be empty" }
         val headerSize = 16
         val minSize = headerSize + SALT_LENGTH + IV_LENGTH + 16
@@ -66,8 +101,8 @@ object BackupEncryptor {
 
         // Determine Version & Parameters from Header Signature
         val (headerBytes, iterations) = when {
-            matchHeader(encryptedBytes, HEADER_V2) -> HEADER_V2 to ITERATIONS_V2
-            matchHeader(encryptedBytes, HEADER_V1) -> HEADER_V1 to ITERATIONS_V1
+            matchHeader(encryptedBytes, HEADER_V2) -> HEADER_V2 to (iterationsOverride ?: ITERATIONS_V2)
+            matchHeader(encryptedBytes, HEADER_V1) -> HEADER_V1 to (iterationsOverride ?: ITERATIONS_V1)
             else -> throw IllegalArgumentException("Invalid backup file: header signature mismatch or unsupported format")
         }
 

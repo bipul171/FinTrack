@@ -8,12 +8,31 @@ import org.junit.Test
 
 class PasswordHasherTest {
 
+    @org.junit.Before
+    fun setUp() {
+        PasswordHasher.resetToProductionDefaults()
+    }
+
+    @org.junit.After
+    fun tearDown() {
+        PasswordHasher.resetToProductionDefaults()
+    }
+
     @Test
     fun hashAndVerify_correctPassword_returnsTrue() = runBlocking {
         val password = "MySecurePassword123!"
         val hash = PasswordHasher.hash(password)
 
         assertTrue(hash.startsWith("pbkdf2:600000:"))
+        assertTrue(PasswordHasher.verify(password, hash))
+    }
+
+    @Test
+    fun hash_customTestIterations_encodesIterationInFormatAndVerifies() = runBlocking {
+        val password = "MySecurePassword123!"
+        val hash = PasswordHasher.hash(password, iterations = PasswordHasher.TEST_ITERATIONS)
+
+        assertTrue(hash.startsWith("pbkdf2:10000:"))
         assertTrue(PasswordHasher.verify(password, hash))
     }
 

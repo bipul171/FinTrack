@@ -49,12 +49,14 @@ fun DocumentSnapshot.toBudgetDto(): BudgetDto? {
 fun DocumentSnapshot.toCategoryDto(): CategoryDto? {
     if (!exists()) return null
     val isSys = (getBoolean("isSystem") == true) || (getBoolean("system") == true) || (getBoolean("isSystem") == null && getBoolean("system") == null)
+    val isDel = (getBoolean("deleted") == true) || (getBoolean("isDeleted") == true)
     return CategoryDto(
         firestoreId = getString("firestoreId") ?: id,
         name = getString("name") ?: "",
         type = getString("type") ?: "",
         isSystem = isSys,
-        updatedAt = (get("updatedAt") as? Number)?.toLong() ?: 0L
+        updatedAt = (get("updatedAt") as? Number)?.toLong() ?: 0L,
+        isDeleted = isDel
     )
 }
 
@@ -231,7 +233,9 @@ class FirestoreSyncService @Inject constructor(
                 "name" to category.name,
                 "type" to category.type,
                 "isSystem" to category.isSystem,
-                "updatedAt" to category.updatedAt
+                "updatedAt" to category.updatedAt,
+                "deleted" to category.isDeleted,
+                "isDeleted" to category.isDeleted
             )
 
             docRef.set(dataMap, SetOptions.merge()).await()

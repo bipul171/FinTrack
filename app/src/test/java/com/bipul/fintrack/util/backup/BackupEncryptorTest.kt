@@ -30,7 +30,7 @@ class BackupEncryptorTest {
         val salt = ByteArray(16)
         SecureRandom().nextBytes(salt)
 
-        val iterationsList = listOf(100_000, 300_000, 600_000)
+        val iterationsList = listOf(10_000, 50_000, 100_000)
         println("=== PBKDF2 Iteration Count Benchmark ===")
         for (iterations in iterationsList) {
             val start = System.currentTimeMillis()
@@ -45,12 +45,22 @@ class BackupEncryptorTest {
     }
 
     @Test
-    fun encryptAndDecrypt_currentVersion2_succeedsWith600kIterations() {
+    fun encryptAndDecrypt_productionV2Format_succeedsWith600kIterations() {
         val encrypted = BackupEncryptor.encrypt(sampleJson, getPassword())
         assertNotNull(encrypted)
         assertTrue(encrypted.size > 44)
 
         val decrypted = BackupEncryptor.decrypt(encrypted, getPassword())
+        assertEquals(sampleJson, decrypted)
+    }
+
+    @Test
+    fun encryptAndDecrypt_testIterationsOverride_succeeds() {
+        val testIterations = BackupEncryptor.TEST_ITERATIONS_V2
+        val encrypted = BackupEncryptor.encryptForTest(sampleJson, getPassword(), iterations = testIterations)
+        assertNotNull(encrypted)
+
+        val decrypted = BackupEncryptor.decryptForTest(encrypted, getPassword(), iterations = testIterations)
         assertEquals(sampleJson, decrypted)
     }
 

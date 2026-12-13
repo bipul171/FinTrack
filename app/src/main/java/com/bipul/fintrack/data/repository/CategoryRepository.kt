@@ -12,12 +12,12 @@ import javax.inject.Singleton
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
-class CategoryRepository @Inject constructor(
+open class CategoryRepository @Inject constructor(
     private val categoryDao: CategoryDao,
     private val sessionManager: SessionManager
 ) {
 
-    fun getAllCategories(): Flow<List<CategoryEntity>> {
+    open fun getAllCategories(): Flow<List<CategoryEntity>> {
         return sessionManager.userId.flatMapLatest { userId ->
             if (userId > 0L) {
                 categoryDao.getAllCategories(userId)
@@ -27,7 +27,7 @@ class CategoryRepository @Inject constructor(
         }
     }
 
-    fun getCategoriesByType(type: String): Flow<List<CategoryEntity>> {
+    open fun getCategoriesByType(type: String): Flow<List<CategoryEntity>> {
         return sessionManager.userId.flatMapLatest { userId ->
             if (userId > 0L) {
                 categoryDao.getCategoriesByType(type, userId)
@@ -37,7 +37,7 @@ class CategoryRepository @Inject constructor(
         }
     }
 
-    suspend fun insertCategory(category: CategoryEntity): Long {
+    open suspend fun insertCategory(category: CategoryEntity): Long {
         val activeUserId = sessionManager.getUserId()
         if (activeUserId <= 0L) {
             throw SecurityException("User session not found")
@@ -52,7 +52,7 @@ class CategoryRepository @Inject constructor(
         return categoryDao.insertCategory(customCategory)
     }
 
-    suspend fun updateCategory(category: CategoryEntity): Int {
+    open suspend fun updateCategory(category: CategoryEntity): Int {
         val activeUserId = sessionManager.getUserId()
         if (activeUserId <= 0L) {
             throw SecurityException("User session not found")
@@ -70,20 +70,20 @@ class CategoryRepository @Inject constructor(
         )
     }
 
-    suspend fun deleteCategory(category: CategoryEntity): Int {
+    open suspend fun deleteCategory(category: CategoryEntity): Int {
         val activeUserId = sessionManager.getUserId()
         if (activeUserId <= 0L) {
             throw SecurityException("User session not found")
         }
 
-        if (category.systemCategoryKey != null) {
+        if (category.systemCategoryKey != null || category.isSystem) {
             throw SecurityException("System categories cannot be deleted")
         }
 
-        return categoryDao.deleteCustomCategory(category.categoryId, activeUserId)
+        return categoryDao.softDeleteCustomCategory(category.categoryId, activeUserId)
     }
 
-    suspend fun getAllCategoriesOnce(): List<CategoryEntity> {
+    open suspend fun getAllCategoriesOnce(): List<CategoryEntity> {
         val activeUserId = sessionManager.getUserId()
         return if (activeUserId > 0L) {
             categoryDao.getAllCategories(activeUserId).first()

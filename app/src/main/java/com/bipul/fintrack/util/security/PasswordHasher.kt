@@ -10,14 +10,30 @@ import javax.crypto.spec.PBEKeySpec
 
 object PasswordHasher {
 
-    private const val ITERATIONS = 600_000
+    const val PRODUCTION_ITERATIONS = 600_000
+    const val TEST_ITERATIONS = 10_000
+
+    @Volatile
+    var defaultIterations: Int = PRODUCTION_ITERATIONS
+
+    @Volatile
+    var dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default
+
+    fun resetToProductionDefaults() {
+        defaultIterations = PRODUCTION_ITERATIONS
+        dispatcher = Dispatchers.Default
+    }
+
     private const val KEY_LENGTH = 256
     private const val SALT_LENGTH = 16
 
     private const val ALGORITHM = "PBKDF2WithHmacSHA256"
     private const val FORMAT = "pbkdf2"
 
-    suspend fun hash(password: String): String = withContext(Dispatchers.Default) {
+    suspend fun hash(
+        password: String,
+        iterations: Int = defaultIterations
+    ): String = withContext(dispatcher) {
         require(password.isNotEmpty()) {
             "Password cannot be empty"
         }
@@ -25,17 +41,17 @@ object PasswordHasher {
         val salt = ByteArray(SALT_LENGTH)
         SecureRandom().nextBytes(salt)
 
-        val hash = deriveHash(password, salt)
+        val hash = deriveHash(password, salt, iterations)
 
         listOf(
             FORMAT,
-            ITERATIONS.toString(),
+            iterations.toString(),
             Base64.getEncoder().encodeToString(salt),
             Base64.getEncoder().encodeToString(hash)
         ).joinToString(":")
     }
 
-    suspend fun verify(password: String, storedHash: String): Boolean = withContext(Dispatchers.Default) {
+    suspend fun verify(password: String, storedHash: String): Boolean = withContext(dispatcher) {
         try {
             if (storedHash.startsWith("$FORMAT:")) {
                 verifyPbkdf2(password, storedHash)
@@ -97,7 +113,7 @@ object PasswordHasher {
     private fun deriveHash(
         password: String,
         salt: ByteArray,
-        iterations: Int = ITERATIONS
+        iterations: Int = defaultIterations
     ): ByteArray {
         val spec = PBEKeySpec(
             password.toCharArray(),
